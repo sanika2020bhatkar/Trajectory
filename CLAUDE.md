@@ -31,8 +31,9 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 - Java 25 (Temurin, LTS); `JAVA_HOME` points to it
 - MySQL Server 9.1 installed on Windows (service `MySQL91`), MySQL Workbench
 - Database `trajectory` with app user `trajectory`@`localhost` (password kept outside the repo)
-- IntelliJ IDEA, Postman, Git
+- IntelliJ IDEA 2026.1.3 (has the Spring Boot project generator), Postman, Git
 - No Docker yet. It is installed in step 10.
+- The repo is cloned at `C:\Users\sanik\OneDrive\Documents\Sanika\Internships\Trajectory` (her choice). If Maven reports locked files, pausing OneDrive sync fixes it.
 
 ## Tech stack
 
@@ -79,4 +80,12 @@ Then the React frontend, then deployment.
 
 ## Current status
 
-Planning and design complete. Next: step 1.
+Planning, design and step 0 (environment setup) are complete. Next: step 1.
+
+Decided for step 1:
+- Create the project with IntelliJ's Spring Boot generator, inside the repo root.
+- Maven, Java 25, Jar, Properties, Spring Boot 4.1.2 (3.5 is out of open-source support).
+- Group and package name: `com.trajectory`.
+- Folder/artifact name: `trajectory-backend` was suggested; Sanika may prefer `trajectory-project`. Confirm with her, then update the docs to match.
+- Dependencies: Spring Web, Spring Data JPA, MySQL Driver, Flyway Migration, Validation, Spring Boot Actuator. Spring Security is added in step 4. No Lombok: use Java records for DTOs.
+- Spring Boot 4 renamed some starters and moved to Jackson 3 and Hibernate 7. Point out differences from older 3.x tutorials when they come up.
