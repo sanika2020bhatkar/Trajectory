@@ -1,0 +1,653 @@
+# Trajectory – API Design
+
+| Item | Detail |
+|---|---|
+| Product | Trajectory |
+| Document | REST API Design |
+| Version | 1.0 (Draft) |
+| Author | Sanika Bhatkar |
+| Date | 5 November 2026 |
+| Status | For review |
+| Related | `SRS.md`, `database-design.md` |
+
+---
+
+## 1. Overview
+
+This document defines every REST endpoint in Trajectory v1: its URL, method, request, response and errors. It is the contract between the React frontend and the Spring Boot backend. Swagger UI (NFR-13) will be generated from the code and must match this document.
+
+### 1.1 Endpoint summary
+
+| # | Method | Endpoint | Auth | Purpose | SRS |
+|---|---|---|---|---|---|
+| 1 | GET | `/actuator/health` | No | Health check | FR-AUTH-05 |
+| 2 | POST | `/api/auth/register` | No | Register a new user | FR-AUTH-01–03 |
+| 3 | POST | `/api/auth/login` | No | Log in and get a JWT | FR-AUTH-04 |
+| 4 | GET | `/api/users/me` | Yes | Get own profile | FR-AUTH-07 |
+| 5 | PUT | `/api/users/me` | Yes | Update own profile | FR-AUTH-07 |
+| 6 | PUT | `/api/users/me/password` | Yes | Change password | FR-AUTH-08 |
+| 7 | GET | `/api/applications` | Yes | List, search, filter, sort, paginate | FR-APP-02, 06–09 |
+| 8 | POST | `/api/applications` | Yes | Create an application | FR-APP-01, 11, FR-STS-04 |
+| 9 | GET | `/api/applications/{id}` | Yes | Get application details | FR-APP-03 |
+| 10 | PUT | `/api/applications/{id}` | Yes | Edit non-status fields | FR-APP-04 |
+| 11 | DELETE | `/api/applications/{id}` | Yes | Delete an application | FR-APP-05 |
+| 12 | PATCH | `/api/applications/{id}/status` | Yes | Change status | FR-STS-01–03 |
+| 13 | GET | `/api/applications/{id}/history` | Yes | Get activity history | FR-STS-05 |
+| 14 | GET | `/api/dashboard/summary` | Yes | Dashboard counts, chart and recent list | FR-DSH-01–04 |
+
+Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
+
+---
+
+## 2. Conventions
+
+### 2.1 General
+
+| Topic | Convention |
+|---|---|
+| Base path | All application endpoints start with `/api` |
+| Format | JSON request and response bodies, `Content-Type: application/json` |
+| Field names | camelCase (`companyName`, `applicationDate`) |
+| Enum values | UPPER_SNAKE_CASE strings (`IN_PROGRESS`, `COMPANY_WEBSITE`). The frontend maps them to display labels. |
+| Dates | `yyyy-MM-dd` (e.g. `2026-11-05`) |
+| Timestamps | ISO 8601 in UTC (e.g. `2026-11-05T05:39:24Z`) |
+| "Today" | Every "today" check (BR-03, BR-04) uses the `app.timezone` setting, default `Asia/Kolkata`, not the server's UTC clock |
+| IDs | Numbers (JSON `number`, Java `Long`) |
+| Empty optional fields | Returned as `null`, not omitted |
+| Strings | Trimmed by the backend before validation and saving |
+
+### 2.2 Authentication
+
+Protected endpoints need this header:
+
+```
+Authorization: Bearer <accessToken>
+```
+
+The token is a JWT signed with HS256. It holds only the user ID (`sub`) and email, and expires after 60 minutes (NFR-02).
+
+| Situation | Response |
+|---|---|
+| Header missing, token invalid or expired | `401 Unauthorized` |
+| Resource belongs to another user | `404 Not Found` (NFR-01) |
+
+When the frontend gets a `401` from any protected endpoint, it deletes the token and redirects to Login.
+
+### 2.3 HTTP status codes
+
+| Code | Used when |
+|---|---|
+| `200 OK` | Successful read or update that returns a body |
+| `201 Created` | Resource created. A `Location` header points to it. |
+| `204 No Content` | Successful request with no body (delete, password change) |
+| `400 Bad Request` | Validation failed or the request is malformed |
+| `401 Unauthorized` | Not logged in, bad token, or wrong login credentials |
+| `404 Not Found` | Resource doesn't exist or isn't the user's |
+| `409 Conflict` | Duplicate email, possible duplicate application, or invalid status transition |
+| `500 Internal Server Error` | Unexpected server error. No stack trace or internal details are returned. |
+
+`403 Forbidden` is not used in v1. There is only one user role, and ownership failures return `404`.
+
+### 2.4 Error response
+
+Every error uses the same structure (NFR-06):
+
+```json
+{
+  "timestamp": "2026-11-05T05:39:24Z",
+  "status": 400,
+  "error": "Bad Request",
+  "code": "VALIDATION_FAILED",
+  "message": "One or more fields are invalid.",
+  "path": "/api/applications",
+  "fieldErrors": [
+    { "field": "companyName", "message": "Company name is required." },
+    { "field": "jobUrl", "message": "Must be a valid http or https URL." }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `timestamp` | When the error happened |
+| `status` | HTTP status code |
+| `error` | HTTP status text |
+| `code` | Machine-readable error code (see 2.5). The frontend uses this, not `message`, to decide what to do. |
+| `message` | Human-readable message, safe to show to the user |
+| `path` | Request path |
+| `fieldErrors` | Field-level validation errors. Empty array when not a validation error. |
+
+### 2.5 Error codes
+
+| Code | Status | When |
+|---|---|---|
+| `VALIDATION_FAILED` | 400 | Bean Validation or a business rule on input failed (e.g. BR-03, BR-04) |
+| `MALFORMED_REQUEST` | 400 | Body isn't valid JSON, or an enum/date value can't be parsed |
+| `INVALID_QUERY_PARAMETER` | 400 | Bad sort field, page size out of range, etc. |
+| `INVALID_CURRENT_PASSWORD` | 400 | Current password is wrong when changing password |
+| `UNAUTHORIZED` | 401 | Missing, invalid or expired token |
+| `INVALID_CREDENTIALS` | 401 | Wrong email or password at login |
+| `NOT_FOUND` | 404 | Resource doesn't exist or belongs to another user |
+| `EMAIL_ALREADY_EXISTS` | 409 | Registering with an email that's already in use (BR-02) |
+| `POSSIBLE_DUPLICATE` | 409 | Creating an application that looks like an existing one (BR-06) |
+| `INVALID_STATUS_TRANSITION` | 409 | Status change not allowed by SRS 9.2 (BR-05, BR-07) |
+| `INTERNAL_ERROR` | 500 | Anything unexpected |
+
+### 2.6 Pagination
+
+List endpoints use Spring Data's `Pageable` parameters:
+
+| Parameter | Default | Rules |
+|---|---|---|
+| `page` | `0` | Zero-based page number, ≥ 0 |
+| `size` | `10` | 1–50 (FR-APP-09) |
+| `sort` | `updatedAt,desc` | `field,direction`. Allowed fields are listed per endpoint. |
+
+Paginated response shape:
+
+```json
+{
+  "content": [ ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 42,
+  "totalPages": 5,
+  "first": true,
+  "last": false
+}
+```
+
+The backend maps Spring's `Page` to this shape instead of returning `Page` directly, so the JSON stays stable across Spring versions.
+
+---
+
+## 3. Data Shapes
+
+Data shapes are DTOs. Entities are never returned directly (NFR-11).
+
+### 3.1 `UserResponse`
+
+```json
+{
+  "id": 1,
+  "fullName": "Sanika Bhatkar",
+  "email": "sanika@example.com",
+  "createdAt": "2026-11-05T05:39:24Z"
+}
+```
+
+### 3.2 `ApplicationSummary` (list items)
+
+```json
+{
+  "id": 12,
+  "companyName": "Acme Corp",
+  "jobTitle": "Java Developer",
+  "location": "Pune",
+  "workMode": "HYBRID",
+  "jobSource": "LINKEDIN",
+  "status": "INTERVIEW",
+  "applicationDate": "2026-10-28",
+  "updatedAt": "2026-11-04T10:15:00Z"
+}
+```
+
+### 3.3 `ApplicationDetail`
+
+```json
+{
+  "id": 12,
+  "companyName": "Acme Corp",
+  "jobTitle": "Java Developer",
+  "jobDescription": "We are looking for...",
+  "jobUrl": "https://careers.acme.com/jobs/123",
+  "location": "Pune",
+  "workMode": "HYBRID",
+  "jobSource": "LINKEDIN",
+  "employmentType": "FULL_TIME",
+  "applicationDate": "2026-10-28",
+  "status": "INTERVIEW",
+  "allowedNextStatuses": ["OFFER_RECEIVED", "NOT_SELECTED", "WITHDRAWN"],
+  "notes": "Referred by a college senior.",
+  "createdAt": "2026-10-28T09:00:00Z",
+  "updatedAt": "2026-11-04T10:15:00Z"
+}
+```
+
+`allowedNextStatuses` comes from the transition table in SRS 9.2. The Change Status dialog shows only these options (UC-04). For terminal statuses it is an empty array, and the frontend hides the Change Status button.
+
+### 3.4 `HistoryEntry`
+
+```json
+{
+  "id": 31,
+  "fromStatus": "APPLIED",
+  "toStatus": "INTERVIEW",
+  "note": "HR call scheduled for round 1.",
+  "changedAt": "2026-11-04T10:15:00Z"
+}
+```
+
+`fromStatus` is `null` for the entry created with the application.
+
+### 3.5 Enum values
+
+| Enum | Values |
+|---|---|
+| `ApplicationStatus` | `SAVED`, `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `OFFER_RECEIVED`, `HIRED`, `NOT_SELECTED`, `WITHDRAWN` |
+| `WorkMode` | `ONSITE`, `HYBRID`, `REMOTE` |
+| `JobSource` | `LINKEDIN`, `NAUKRI`, `COMPANY_WEBSITE`, `REFERRAL`, `INDEED`, `OTHER` |
+| `EmploymentType` | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` |
+
+---
+
+## 4. Health
+
+### 4.1 `GET /actuator/health`
+
+Provided by Spring Boot Actuator. Used by Docker and the hosting platform to check the app is running. Only the `health` endpoint is exposed, and details are hidden.
+
+**Auth:** None
+
+**Response `200 OK`**
+```json
+{ "status": "UP" }
+```
+
+---
+
+## 5. Authentication
+
+### 5.1 `POST /api/auth/register`
+
+Creates a new user account (UC-01).
+
+**Auth:** None
+
+**Request**
+```json
+{
+  "fullName": "Sanika Bhatkar",
+  "email": "Sanika@Example.com",
+  "password": "Str0ngPass!",
+  "confirmPassword": "Str0ngPass!"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `fullName` | Required, 1–100 characters |
+| `email` | Required, valid email, max 255 characters. Saved in lowercase (BR-02). |
+| `password` | Required, 8–72 characters, at least one letter and one number |
+| `confirmPassword` | Required, must match `password` |
+
+The 72-character maximum is because BCrypt ignores everything after 72 bytes.
+
+**Response `201 Created`**: `UserResponse`. `Location: /api/users/me`.
+
+No token is returned. The frontend redirects to Login with a success message (UC-01 step 5).
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Invalid fields or passwords don't match |
+| 409 | `EMAIL_ALREADY_EXISTS` | Message: "An account with this email already exists." |
+
+### 5.2 `POST /api/auth/login`
+
+Checks credentials and returns a JWT (UC-02).
+
+**Auth:** None
+
+**Request**
+```json
+{
+  "email": "sanika@example.com",
+  "password": "Str0ngPass!"
+}
+```
+
+**Response `200 OK`**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "user": {
+    "id": 1,
+    "fullName": "Sanika Bhatkar",
+    "email": "sanika@example.com",
+    "createdAt": "2026-11-05T05:39:24Z"
+  }
+}
+```
+
+`expiresIn` is in seconds. The email is lowercased before lookup.
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Email or password missing |
+| 401 | `INVALID_CREDENTIALS` | Message: "Invalid email or password." Same message whether the email or the password is wrong. |
+
+---
+
+## 6. User Profile
+
+### 6.1 `GET /api/users/me`
+
+Returns the logged-in user's profile. The user comes from the token, so there is no ID in the URL.
+
+**Response `200 OK`**: `UserResponse`
+
+### 6.2 `PUT /api/users/me`
+
+Updates the profile. Only the full name can change in v1. Email can't be changed.
+
+**Request**
+```json
+{ "fullName": "Sanika S. Bhatkar" }
+```
+
+**Response `200 OK`**: updated `UserResponse`
+
+**Errors:** `400 VALIDATION_FAILED`
+
+### 6.3 `PUT /api/users/me/password`
+
+Changes the password after confirming the current one (FR-AUTH-08).
+
+**Request**
+```json
+{
+  "currentPassword": "Str0ngPass!",
+  "newPassword": "N3wStr0ngPass!",
+  "confirmNewPassword": "N3wStr0ngPass!"
+}
+```
+
+`newPassword` follows the same rules as registration and must differ from `currentPassword`.
+
+**Response `204 No Content`**
+
+The current token stays valid until it expires.
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Rules not met or new passwords don't match |
+| 400 | `INVALID_CURRENT_PASSWORD` | Current password is wrong |
+
+A wrong current password returns `400`, not `401`, so the frontend doesn't treat it as an expired session and log the user out.
+
+---
+
+## 7. Job Applications
+
+Every endpoint in this section only reads or changes the logged-in user's own applications (BR-01). Every query filters by the user ID from the token.
+
+### 7.1 `GET /api/applications`
+
+Lists the user's applications with search, filter, sort and pagination (UC-05).
+
+**Query parameters**
+
+| Parameter | Example | Rules |
+|---|---|---|
+| `search` | `acme` | Optional. Partial, case-insensitive match on company name or job title (FR-APP-06). Trimmed; blank means no search. |
+| `status` | `status=APPLIED&status=INTERVIEW` | Optional, repeatable. Matches any of the given statuses (FR-APP-07). |
+| `page` | `0` | See 2.6 |
+| `size` | `10` | See 2.6 |
+| `sort` | `applicationDate,desc` | Allowed fields: `updatedAt`, `applicationDate`. Default `updatedAt,desc` (FR-APP-08). |
+
+All filters combine with AND. Multiple statuses combine with OR.
+
+**Example**
+```
+GET /api/applications?search=java&status=APPLIED&status=INTERVIEW&page=0&size=10&sort=applicationDate,desc
+```
+
+**Response `200 OK`**: paginated `ApplicationSummary` list (2.6)
+
+When nothing matches, `content` is an empty array and `totalElements` is `0`. The frontend shows "No applications match your filters".
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `INVALID_QUERY_PARAMETER` | Unknown sort field, size outside 1–50, unknown status value |
+
+### 7.2 `POST /api/applications`
+
+Creates an application and its first history entry in one transaction (UC-03, FR-STS-04).
+
+**Query parameters**
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `allowDuplicate` | `false` | Set to `true` to save even if a possible duplicate exists (BR-06) |
+
+**Request**
+```json
+{
+  "companyName": "Acme Corp",
+  "jobTitle": "Java Developer",
+  "jobDescription": "We are looking for...",
+  "jobUrl": "https://careers.acme.com/jobs/123",
+  "location": "Pune",
+  "workMode": "HYBRID",
+  "jobSource": "LINKEDIN",
+  "employmentType": "FULL_TIME",
+  "applicationDate": "2026-10-28",
+  "status": "APPLIED",
+  "notes": "Referred by a college senior."
+}
+```
+
+| Field | Rules |
+|---|---|
+| `companyName` | Required, 1–150 characters |
+| `jobTitle` | Required, 1–150 characters |
+| `jobDescription` | Optional, max 20,000 characters |
+| `jobUrl` | Optional, valid `http`/`https` URL, max 2,048 characters |
+| `location` | Optional, max 150 characters |
+| `workMode`, `jobSource`, `employmentType` | Optional, must be a value from 3.5 |
+| `applicationDate` | Required unless `status` is `SAVED` (BR-03). Can't be in the future (BR-04). |
+| `status` | Optional, defaults to `APPLIED`. Any status is allowed, so users can log applications that are already in progress or finished. |
+| `notes` | Optional, max 5,000 characters |
+
+**Duplicate check (BR-06):** if `allowDuplicate` is `false` and the user has another application in a non-terminal status with the same company name and job title (trimmed, case-insensitive), the request returns `409 POSSIBLE_DUPLICATE` and nothing is saved. The frontend shows a warning. If the user clicks "Save anyway", it sends the same request again with `?allowDuplicate=true`.
+
+**Response `201 Created`**: `ApplicationDetail`. `Location: /api/applications/{id}`.
+
+The history entry created with the application has `fromStatus: null` and `toStatus` set to the starting status.
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Field rules, BR-03 or BR-04 broken |
+| 400 | `MALFORMED_REQUEST` | Invalid enum value or date format |
+| 409 | `POSSIBLE_DUPLICATE` | Message: "You already have an active application for Java Developer at Acme Corp." |
+
+### 7.3 `GET /api/applications/{id}`
+
+Returns one application's full details (FR-APP-03).
+
+**Response `200 OK`**: `ApplicationDetail`
+
+**Errors:** `404 NOT_FOUND`
+
+### 7.4 `PUT /api/applications/{id}`
+
+Edits every field except status (FR-APP-04). Status changes only go through 7.6.
+
+**Request:** same as 7.2 without `status`. If the body contains `status`, it is ignored.
+
+This is a full replacement: optional fields left out of the request are set to `null`. The frontend always sends the whole form.
+
+**Rules**
+- `applicationDate` is still required unless the current status is `SAVED` (BR-03), and can't be in the future (BR-04).
+- No duplicate check on edit. BR-06 applies only to creation.
+
+**Response `200 OK`**: updated `ApplicationDetail`
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Field rules, BR-03 or BR-04 broken |
+| 404 | `NOT_FOUND` | Doesn't exist or isn't the user's |
+
+### 7.5 `DELETE /api/applications/{id}`
+
+Permanently deletes the application. Its history entries are deleted by the database cascade (BR-08). The confirmation dialog is handled in the frontend (UC-06).
+
+**Response `204 No Content`**
+
+**Errors:** `404 NOT_FOUND`
+
+### 7.6 `PATCH /api/applications/{id}/status`
+
+Changes the status and records a history entry in one transaction (UC-04, NFR-09).
+
+**Request**
+```json
+{
+  "status": "INTERVIEW",
+  "note": "HR call scheduled for round 1.",
+  "applicationDate": null
+}
+```
+
+| Field | Rules |
+|---|---|
+| `status` | Required. Must be allowed from the current status (SRS 9.2). |
+| `note` | Optional, max 500 characters. Saved on the history entry. |
+| `applicationDate` | Optional. Used only when moving `SAVED` → `APPLIED`. If it's left out and the application has no date, the backend sets it to today (BR-03). Can't be in the future. Ignored for every other transition. |
+
+**Response `200 OK`**: updated `ApplicationDetail`, with the new `status` and `allowedNextStatuses`
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Missing status, note too long, future date |
+| 404 | `NOT_FOUND` | Doesn't exist or isn't the user's |
+| 409 | `INVALID_STATUS_TRANSITION` | Not allowed by SRS 9.2, including changing a terminal status (BR-07) or "changing" to the same status. Message: "Cannot change status from Applied to Hired." |
+
+### 7.7 `GET /api/applications/{id}/history`
+
+Returns the application's activity history, oldest first (FR-STS-05). There are no endpoints to edit or delete history (FR-STS-06, BR-09).
+
+**Response `200 OK`**
+```json
+[
+  { "id": 30, "fromStatus": null, "toStatus": "APPLIED", "note": null, "changedAt": "2026-10-28T09:00:00Z" },
+  { "id": 31, "fromStatus": "APPLIED", "toStatus": "INTERVIEW", "note": "HR call scheduled for round 1.", "changedAt": "2026-11-04T10:15:00Z" }
+]
+```
+
+Not paginated. One application has only a few entries.
+
+**Errors:** `404 NOT_FOUND`
+
+---
+
+## 8. Dashboard
+
+### 8.1 `GET /api/dashboard/summary`
+
+Returns everything the dashboard needs in one call (FR-DSH-01–05).
+
+**Response `200 OK`**
+```json
+{
+  "counts": {
+    "total": 24,
+    "active": 15,
+    "interviews": 3,
+    "offers": 1,
+    "closed": 8
+  },
+  "statusDistribution": [
+    { "status": "SAVED", "count": 2 },
+    { "status": "APPLIED", "count": 8 },
+    { "status": "IN_PROGRESS", "count": 1 },
+    { "status": "INTERVIEW", "count": 3 },
+    { "status": "OFFER_RECEIVED", "count": 1 },
+    { "status": "HIRED", "count": 1 },
+    { "status": "NOT_SELECTED", "count": 6 },
+    { "status": "WITHDRAWN", "count": 2 }
+  ],
+  "recentApplications": [ ]
+}
+```
+
+| Field | How it is calculated |
+|---|---|
+| `counts.total` | All the user's applications |
+| `counts.active` | Non-terminal: `SAVED`, `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `OFFER_RECEIVED` |
+| `counts.interviews` | Status is `INTERVIEW` |
+| `counts.offers` | Status is `OFFER_RECEIVED` or `HIRED` (every hire started as an offer) |
+| `counts.closed` | `NOT_SELECTED` + `WITHDRAWN` |
+| `statusDistribution` | All 8 statuses in pipeline order, including those with a count of 0, so the chart is always complete |
+| `recentApplications` | The 5 most recently updated applications, as `ApplicationSummary` (FR-DSH-04) |
+
+For a new user, all counts are `0` and `recentApplications` is empty. The frontend shows the "Add your first application" empty state when `counts.total` is `0` (FR-DSH-05).
+
+The counts come from a single `GROUP BY status` query on the `idx_app_user_status` index, which keeps the response well within NFR-07.
+
+---
+
+## 9. Security and CORS Configuration
+
+| Item | Setting |
+|---|---|
+| Public endpoints | `POST /api/auth/register`, `POST /api/auth/login`, `GET /actuator/health`, Swagger UI (`/swagger-ui/**`, `/v3/api-docs/**`) |
+| Everything else | Requires a valid JWT |
+| Sessions | Stateless (`SessionCreationPolicy.STATELESS`). No server-side sessions. |
+| CSRF | Disabled. The API uses bearer tokens, not cookies. |
+| CORS allowed origin | Only the configured frontend URL (NFR-04), from an environment variable |
+| CORS allowed methods | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
+| CORS allowed headers | `Authorization`, `Content-Type` |
+
+Swagger UI is public so reviewers can browse the API from the deployed demo. Its Authorize button accepts a JWT for trying protected endpoints.
+
+---
+
+## 10. Design Decisions
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | Status changes have their own endpoint (`PATCH .../status`) | Keeps transition rules and history recording in one place (FR-STS-01). A general `PUT` can't bypass them. |
+| 2 | `/api/users/me` instead of `/api/users/{id}` | The user always comes from the token, so there's no ID to guess or tamper with. |
+| 3 | `404` for other users' resources | Doesn't reveal that the resource exists (NFR-01). |
+| 4 | Duplicate check returns `409` with an `allowDuplicate` retry | The warning comes from the backend, so it works the same from the UI and from direct API calls. |
+| 5 | `allowedNextStatuses` in the detail response | The frontend never duplicates the transition table. The backend stays the only source of truth. |
+| 6 | One dashboard endpoint | One round trip instead of three, so the landing page loads faster. |
+| 7 | Machine-readable `code` in errors | The frontend can handle each error reliably without parsing message text. |
+| 8 | History in its own endpoint | Details and history can load in parallel, and only history needs reloading after a status change. |
+| 9 | Wrong current password returns `400`, not `401` | A `401` would make the frontend log the user out. |
+
+---
+
+## 11. Resolved Questions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Which time zone defines "today" for BR-03 and BR-04? | The `app.timezone` setting, default `Asia/Kolkata` (see 2.1). The server runs in UTC, so without it, dates entered between midnight and 5:30 AM IST would be rejected as future dates. |
+| 2 | Should `counts.offers` include `HIRED`? | Yes (see 8.1). |
+| 3 | Should `code` and `path` be added to NFR-06 in the SRS? | Yes. SRS updated in version 1.0.2. |
+
+---
+
+## Revision History
+
+| Version | Date | Author | Change |
+|---|---|---|---|
+| 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial draft |
+| 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Resolved open questions: app time zone, offers count, error fields |
