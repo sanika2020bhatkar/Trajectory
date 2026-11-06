@@ -258,7 +258,7 @@ flowchart LR
 | Container | Image | Port | Notes |
 |---|---|---|---|
 | `mysql` | `mysql:8` | 3306 | Data kept in a named volume, so it survives restarts |
-| `backend` | Built from `trajectory-backend/Dockerfile` | 8080 | Starts after MySQL is healthy. Health check: `/actuator/health`. |
+| `backend` | Built from `trajectory-project/Dockerfile` | 8080 | Starts after MySQL is healthy. Health check: `/actuator/health`. |
 | `frontend` | Built from `trajectory-frontend/Dockerfile` | 5173 → 80 | Nginx serves the built React files |
 
 ### 6.2 Production
@@ -326,7 +326,7 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 3 | Feature-based packages | All code for a feature is in one place, which is easier to navigate than one huge `controller/` folder. |
 | 4 | Transition rules in one `StatusTransitionPolicy` class | One source of truth, easy to unit test, reused for validation and `allowedNextStatuses`. |
 | 5 | Injected `Clock` bean | Consistent time zone everywhere. Tests can fix the date. |
-| 6 | One repository with `trajectory-backend/` and `trajectory-frontend/` | Simpler for a portfolio project: one link, one README, one Docker Compose file. |
+| 6 | One repository with `trajectory-project/` and `trajectory-frontend/` | Simpler for a portfolio project: one link, one README, one Docker Compose file. |
 | 7 | Nginx serves the frontend in Docker | Small, fast image that serves static files. Matches production hosting. |
 
 ---

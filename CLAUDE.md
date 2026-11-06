@@ -43,14 +43,14 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 ## Repository layout
 
 ```
-trajectory-backend/     Spring Boot app (created in step 1)
+trajectory-project/     Spring Boot app (created in step 1)
 trajectory-frontend/    React app (after the backend)
 documentation/          Design docs and the Postman collection
 ```
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-backend/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run.
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run.
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -86,6 +86,6 @@ Decided for step 1:
 - Create the project with IntelliJ's Spring Boot generator, inside the repo root.
 - Maven, Java 25, Jar, Properties, Spring Boot 4.1.2 (3.5 is out of open-source support).
 - Group and package name: `com.trajectory`.
-- Folder/artifact name: `trajectory-backend` was suggested; Sanika may prefer `trajectory-project`. Confirm with her, then update the docs to match.
+- Folder/artifact name: `trajectory-project` (confirmed by Sanika).
 - Dependencies: Spring Web, Spring Data JPA, MySQL Driver, Flyway Migration, Validation, Spring Boot Actuator. Spring Security is added in step 4. No Lombok: use Java records for DTOs.
 - Spring Boot 4 renamed some starters and moved to Jackson 3 and Hibernate 7. Point out differences from older 3.x tutorials when they come up.
