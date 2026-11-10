@@ -25,4 +25,9 @@ public class AuthController {
         UserResponse user = authService.register(request);
         return ResponseEntity.created(URI.create("/api/users/me")).body(user);
     }
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
 }
