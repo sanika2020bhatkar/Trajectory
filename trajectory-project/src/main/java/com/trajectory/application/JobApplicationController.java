@@ -1,11 +1,13 @@
 package com.trajectory.application;
 
+import com.trajectory.history.HistoryEntry;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/applications")
@@ -50,6 +53,18 @@ public class JobApplicationController {
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         applicationService.delete(userId(jwt), id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/status")
+    public ApplicationDetail changeStatus(@AuthenticationPrincipal Jwt jwt,
+                                          @PathVariable Long id,
+                                          @Valid @RequestBody ChangeStatusRequest request) {
+        return applicationService.changeStatus(userId(jwt), id, request);
+    }
+
+    @GetMapping("/{id}/history")
+    public List<HistoryEntry> getHistory(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return applicationService.getHistory(userId(jwt), id);
     }
 
     private static Long userId(Jwt jwt) {

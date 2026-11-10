@@ -1,11 +1,12 @@
 package com.trajectory.application;
 
 import com.trajectory.common.exception.ErrorResponse.FieldErrorDetail;
+import com.trajectory.common.exception.InvalidStatusTransitionException;
 import com.trajectory.common.exception.PossibleDuplicateException;
 import com.trajectory.common.exception.ResourceNotFoundException;
 import com.trajectory.common.exception.ValidationFailedException;
-import com.trajectory.history.StatusHistory;
-import com.trajectory.history.StatusHistoryRepository;
+import com.trajectory.history.HistoryEntry;
+import com.trajectory.history.StatusHistoryService;
 import com.trajectory.user.User;
 import com.trajectory.user.UserRepository;
 import org.springframework.stereotype.Service;
@@ -20,18 +21,18 @@ import java.util.List;
 public class JobApplicationService {
 
     private final JobApplicationRepository applicationRepository;
-    private final StatusHistoryRepository historyRepository;
+    private final StatusHistoryService historyService;
     private final UserRepository userRepository;
     private final StatusTransitionPolicy transitionPolicy;
     private final Clock clock;
 
     public JobApplicationService(JobApplicationRepository applicationRepository,
-                                 StatusHistoryRepository historyRepository,
+                                 StatusHistoryService historyService,
                                  UserRepository userRepository,
                                  StatusTransitionPolicy transitionPolicy,
                                  Clock clock) {
         this.applicationRepository = applicationRepository;
-        this.historyRepository = historyRepository;
+        this.historyService = historyService;
         this.userRepository = userRepository;
         this.transitionPolicy = transitionPolicy;
         this.clock = clock;
@@ -64,7 +65,7 @@ public class JobApplicationService {
         application.setNotes(trimToNull(request.notes()));
 
         applicationRepository.save(application);
-        historyRepository.save(new StatusHistory(application, null, status, null));
+        historyService.record(application, null, status, null);
 
         return toDetail(application);
     }
@@ -99,6 +100,37 @@ public class JobApplicationService {
     public void delete(Long userId, Long applicationId) {
         JobApplication application = findOwned(userId, applicationId);
         applicationRepository.delete(application);
+    }
+
+    @Transactional
+    public ApplicationDetail changeStatus(Long userId, Long applicationId, ChangeStatusRequest request) {
+        JobApplication application = findOwned(userId, applicationId);
+        ApplicationStatus from = application.getStatus();
+        ApplicationStatus to = request.status();
+
+        if (!transitionPolicy.isAllowed(from, to)) {
+            throw new InvalidStatusTransitionException(from.getLabel(), to.getLabel());
+        }
+
+        if (from == ApplicationStatus.SAVED && to == ApplicationStatus.APPLIED) {
+            LocalDate date = request.applicationDate() != null ? request.applicationDate()
+                    : application.getApplicationDate() != null ? application.getApplicationDate()
+                      : LocalDate.now(clock);
+            validateApplicationDate(to, date);
+            application.setApplicationDate(date);
+        }
+
+        application.setStatus(to);
+        historyService.record(application, from, to, trimToNull(request.note()));
+        applicationRepository.saveAndFlush(application);
+
+        return toDetail(application);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistoryEntry> getHistory(Long userId, Long applicationId) {
+        findOwned(userId, applicationId);
+        return historyService.getTimeline(applicationId);
     }
 
     private JobApplication findOwned(Long userId, Long applicationId) {
