@@ -1,10 +1,26 @@
 package com.trajectory.application;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Collection;
 
 import java.util.Optional;
 
 public interface JobApplicationRepository extends JpaRepository<JobApplication, Long> {
 
     Optional<JobApplication> findByIdAndUserId(Long id, Long userId);
+
+    @Query("""
+            SELECT COUNT(a) > 0 FROM JobApplication a
+            WHERE a.user.id = :userId
+              AND LOWER(a.companyName) = LOWER(:companyName)
+              AND LOWER(a.jobTitle) = LOWER(:jobTitle)
+              AND a.status IN :statuses
+            """)
+    boolean existsDuplicate(@Param("userId") Long userId,
+                            @Param("companyName") String companyName,
+                            @Param("jobTitle") String jobTitle,
+                            @Param("statuses") Collection<ApplicationStatus> statuses);
 }

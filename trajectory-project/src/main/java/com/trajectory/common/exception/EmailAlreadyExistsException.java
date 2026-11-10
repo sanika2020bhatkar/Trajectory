@@ -1,12 +1,8 @@
 package com.trajectory.common.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.CONFLICT)
-public class EmailAlreadyExistsException extends RuntimeException {
+public class EmailAlreadyExistsException extends ApiException {
 
     public EmailAlreadyExistsException() {
-        super("An account with this email already exists.");
+        super(ErrorCode.EMAIL_ALREADY_EXISTS, "An account with this email already exists.");
     }
 }

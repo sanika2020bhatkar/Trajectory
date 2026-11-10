@@ -1,12 +1,8 @@
 package com.trajectory.common.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.UNAUTHORIZED)
-public class InvalidCredentialsException extends RuntimeException {
+public class InvalidCredentialsException extends ApiException {
 
     public InvalidCredentialsException() {
-        super("Invalid email or password.");
+        super(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password.");
     }
 }
