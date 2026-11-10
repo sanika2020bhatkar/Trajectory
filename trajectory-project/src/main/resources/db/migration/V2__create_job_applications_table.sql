@@ -1,0 +1,22 @@
+CREATE TABLE job_applications (
+                                  id               BIGINT        NOT NULL AUTO_INCREMENT,
+                                  user_id          BIGINT        NOT NULL,
+                                  company_name     VARCHAR(150)  NOT NULL,
+                                  job_title        VARCHAR(150)  NOT NULL,
+                                  job_description  MEDIUMTEXT    NULL,
+                                  job_url          VARCHAR(2048) NULL,
+                                  location         VARCHAR(150)  NULL,
+                                  work_mode        VARCHAR(20)   NULL,
+                                  job_source       VARCHAR(30)   NULL,
+                                  employment_type  VARCHAR(20)   NULL,
+                                  application_date DATE          NULL,
+                                  status           VARCHAR(20)   NOT NULL DEFAULT 'APPLIED',
+                                  notes            TEXT          NULL,
+                                  created_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                  updated_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                  CONSTRAINT pk_job_applications PRIMARY KEY (id),
+                                  CONSTRAINT fk_app_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+                                  INDEX idx_app_user_status  (user_id, status),
+                                  INDEX idx_app_user_updated (user_id, updated_at),
+                                  INDEX idx_app_user_date    (user_id, application_date)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
