@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 
 import java.util.Optional;
 
@@ -25,4 +26,14 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
                             @Param("companyName") String companyName,
                             @Param("jobTitle") String jobTitle,
                             @Param("statuses") Collection<ApplicationStatus> statuses);
+
+    @Query("""
+            SELECT new com.trajectory.application.StatusCount(a.status, COUNT(a))
+            FROM JobApplication a
+            WHERE a.user.id = :userId
+            GROUP BY a.status
+            """)
+    List<StatusCount> countByStatus(@Param("userId") Long userId);
+
+    List<JobApplication> findTop5ByUserIdOrderByUpdatedAtDescIdDesc(Long userId);
 }
