@@ -1,5 +1,6 @@
 package com.trajectory.application;
 
+import com.trajectory.common.dto.PageResponse;
 import com.trajectory.history.HistoryEntry;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,16 @@ public class JobApplicationController {
                                                     @RequestParam(defaultValue = "false") boolean allowDuplicate) {
         ApplicationDetail created = applicationService.create(userId(jwt), request, allowDuplicate);
         return ResponseEntity.created(URI.create("/api/applications/" + created.id())).body(created);
+    }
+
+    @GetMapping
+    public PageResponse<ApplicationSummary> list(@AuthenticationPrincipal Jwt jwt,
+                                                 @RequestParam(required = false) String search,
+                                                 @RequestParam(name = "status", required = false) List<ApplicationStatus> statuses,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "10") int size,
+                                                 @RequestParam(defaultValue = "updatedAt,desc") String sort) {
+        return applicationService.list(userId(jwt), search, statuses, page, size, sort);
     }
 
     @GetMapping("/{id}")

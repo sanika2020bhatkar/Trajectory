@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -45,7 +46,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        return build(ErrorCode.MALFORMED_REQUEST, "Invalid value for '" + ex.getName() + "'.", request, List.of());
+        ErrorCode code = ex.getParameter().hasParameterAnnotation(RequestParam.class)
+                ? ErrorCode.INVALID_QUERY_PARAMETER
+                : ErrorCode.MALFORMED_REQUEST;
+        return build(code, "Invalid value for '" + ex.getName() + "'.", request, List.of());
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

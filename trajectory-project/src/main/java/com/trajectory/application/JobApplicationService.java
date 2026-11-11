@@ -1,6 +1,8 @@
 package com.trajectory.application;
 
+import com.trajectory.common.dto.PageResponse;
 import com.trajectory.common.exception.ErrorResponse.FieldErrorDetail;
+import com.trajectory.common.exception.InvalidQueryParameterException;
 import com.trajectory.common.exception.InvalidStatusTransitionException;
 import com.trajectory.common.exception.PossibleDuplicateException;
 import com.trajectory.common.exception.ResourceNotFoundException;
@@ -9,6 +11,11 @@ import com.trajectory.history.HistoryEntry;
 import com.trajectory.history.StatusHistoryService;
 import com.trajectory.user.User;
 import com.trajectory.user.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +23,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class JobApplicationService {
+
+    private static final Set<String> SORTABLE_FIELDS = Set.of("updatedAt", "applicationDate");
 
     private final JobApplicationRepository applicationRepository;
     private final StatusHistoryService historyService;
@@ -68,6 +78,50 @@ public class JobApplicationService {
         historyService.record(application, null, status, null);
 
         return toDetail(application);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ApplicationSummary> list(Long userId, String search, List<ApplicationStatus> statuses,
+                                                 int page, int size, String sort) {
+        Pageable pageable = buildPageable(page, size, sort);
+
+        Specification<JobApplication> spec = ApplicationSpecifications.belongsTo(userId);
+
+        String term = search == null ? "" : search.trim();
+        if (!term.isEmpty()) {
+            spec = spec.and(ApplicationSpecifications.matchesSearch(term));
+        }
+        if (statuses != null && !statuses.isEmpty()) {
+            spec = spec.and(ApplicationSpecifications.hasStatusIn(statuses));
+        }
+
+        Page<ApplicationSummary> result = applicationRepository.findAll(spec, pageable)
+                .map(ApplicationSummary::from);
+        return PageResponse.from(result);
+    }
+
+    private Pageable buildPageable(int page, int size, String sort) {
+        if (page < 0) {
+            throw new InvalidQueryParameterException("Page must be 0 or greater.");
+        }
+        if (size < 1 || size > 50) {
+            throw new InvalidQueryParameterException("Size must be between 1 and 50.");
+        }
+
+        String[] parts = sort.split(",");
+        String field = parts[0].trim();
+        if (!SORTABLE_FIELDS.contains(field) || parts.length > 2) {
+            throw new InvalidQueryParameterException("Sort must be updatedAt or applicationDate, optionally followed by ,asc or ,desc.");
+        }
+
+        Sort.Direction direction = Sort.Direction.ASC;
+        if (parts.length == 2) {
+            direction = Sort.Direction.fromOptionalString(parts[1].trim())
+                    .orElseThrow(() -> new InvalidQueryParameterException("Sort direction must be asc or desc."));
+        }
+
+        Sort order = Sort.by(direction, field).and(Sort.by(Sort.Direction.DESC, "id"));
+        return PageRequest.of(page, size, order);
     }
 
     @Transactional(readOnly = true)
