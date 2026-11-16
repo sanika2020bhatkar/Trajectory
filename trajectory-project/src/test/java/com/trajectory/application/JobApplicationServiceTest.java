@@ -1,0 +1,271 @@
+package com.trajectory.application;
+
+import com.trajectory.common.exception.ErrorResponse.FieldErrorDetail;
+import com.trajectory.common.exception.InvalidStatusTransitionException;
+import com.trajectory.common.exception.PossibleDuplicateException;
+import com.trajectory.common.exception.ResourceNotFoundException;
+import com.trajectory.common.exception.ValidationFailedException;
+import com.trajectory.history.StatusHistoryService;
+import com.trajectory.user.User;
+import com.trajectory.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Optional;
+
+import static com.trajectory.application.ApplicationStatus.APPLIED;
+import static com.trajectory.application.ApplicationStatus.HIRED;
+import static com.trajectory.application.ApplicationStatus.INTERVIEW;
+import static com.trajectory.application.ApplicationStatus.IN_PROGRESS;
+import static com.trajectory.application.ApplicationStatus.NOT_SELECTED;
+import static com.trajectory.application.ApplicationStatus.SAVED;
+import static com.trajectory.application.ApplicationStatus.WITHDRAWN;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class JobApplicationServiceTest {
+
+    private static final Long USER_ID = 1L;
+    private static final Long APPLICATION_ID = 10L;
+
+    // "Now" is frozen at 10 Nov 2026, 12:00 noon India time (06:30 UTC).
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    private static final Clock NOON_10_NOV_INDIA = Clock.fixed(Instant.parse("2026-11-10T06:30:00Z"), INDIA);
+    private static final LocalDate TODAY = LocalDate.of(2026, 11, 10);
+
+    @Mock
+    private JobApplicationRepository applicationRepository;
+
+    @Mock
+    private StatusHistoryService historyService;
+
+    @Mock
+    private UserRepository userRepository;
+
+    private final StatusTransitionPolicy transitionPolicy = new StatusTransitionPolicy();
+
+    private final User sanika = new User("Sanika Bhatkar", "sanika@example.com", "hashed-password");
+
+    private JobApplicationService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new JobApplicationService(applicationRepository, historyService, userRepository,
+                transitionPolicy, NOON_10_NOV_INDIA);
+    }
+
+    // ---------- create ----------
+
+    @Test
+    @DisplayName("create: saves the application and its first history entry")
+    void createSavesApplicationAndFirstHistoryEntry() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("  Acme Corp ", "Java Developer", APPLIED, LocalDate.of(2026, 10, 28)), false);
+
+        assertThat(result.companyName()).isEqualTo("Acme Corp");
+        assertThat(result.status()).isEqualTo(APPLIED);
+        assertThat(result.allowedNextStatuses()).containsExactly(IN_PROGRESS, INTERVIEW, NOT_SELECTED, WITHDRAWN);
+        verify(applicationRepository).save(any(JobApplication.class));
+        verify(historyService).record(any(JobApplication.class), isNull(), eq(APPLIED), isNull());
+    }
+
+    @Test
+    @DisplayName("create: status defaults to APPLIED when none is sent")
+    void createDefaultsStatusToApplied() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("Acme Corp", "Java Developer", null, LocalDate.of(2026, 10, 28)), false);
+
+        assertThat(result.status()).isEqualTo(APPLIED);
+    }
+
+    @Test
+    @DisplayName("create (BR-03): date is required unless the status is SAVED")
+    void createRejectsMissingDateWhenNotSaved() {
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, null), false))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::field)
+                                .containsExactly("applicationDate"));
+
+        verify(applicationRepository, never()).save(any());
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    @DisplayName("create (BR-03): a SAVED application needs no date")
+    void createAllowsMissingDateWhenSaved() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("Acme Corp", "Java Developer", SAVED, null), false);
+
+        assertThat(result.applicationDate()).isNull();
+        assertThat(result.allowedNextStatuses()).containsExactly(APPLIED, WITHDRAWN);
+    }
+
+    @Test
+    @DisplayName("create (BR-04): today's date is allowed")
+    void createAllowsToday() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY), false);
+
+        assertThat(result.applicationDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    @DisplayName("create (BR-04): tomorrow's date is rejected")
+    void createRejectsFutureDate() {
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY.plusDays(1)), false))
+                .isInstanceOf(ValidationFailedException.class);
+
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create (BR-04): 'today' is decided in India time, not UTC")
+    void createUsesIndiaTimeForToday() {
+        // 11 Nov, 01:30 in India, but still 10 Nov, 20:00 in UTC.
+        Clock earlyMorningIndia = Clock.fixed(Instant.parse("2026-11-10T20:00:00Z"), INDIA);
+        JobApplicationService serviceAtNight = new JobApplicationService(applicationRepository, historyService,
+                userRepository, transitionPolicy, earlyMorningIndia);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = serviceAtNight.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, LocalDate.of(2026, 11, 11)), false);
+
+        assertThat(result.applicationDate()).isEqualTo(LocalDate.of(2026, 11, 11));
+    }
+
+    @Test
+    @DisplayName("create (BR-06): a possible duplicate is rejected and nothing is saved")
+    void createRejectsPossibleDuplicate() {
+        when(applicationRepository.existsDuplicate(eq(USER_ID), eq("Acme Corp"), eq("Java Developer"), anyCollection()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY), false))
+                .isInstanceOf(PossibleDuplicateException.class)
+                .hasMessage("You already have an active application for Java Developer at Acme Corp.");
+
+        verify(applicationRepository, never()).save(any());
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    @DisplayName("create (BR-06): allowDuplicate=true skips the duplicate check")
+    void createWithAllowDuplicateSkipsCheck() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        service.create(USER_ID, request("Acme Corp", "Java Developer", APPLIED, TODAY), true);
+
+        verify(applicationRepository, never()).existsDuplicate(any(), any(), any(), any());
+        verify(applicationRepository).save(any(JobApplication.class));
+    }
+
+    // ---------- ownership ----------
+
+    @Test
+    @DisplayName("get: another user's application is reported as not found")
+    void getOtherUsersApplicationThrowsNotFound() {
+        Long rahulsId = 2L;
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, rahulsId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(rahulsId, APPLICATION_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("delete: another user's application is not deleted")
+    void deleteOtherUsersApplicationDeletesNothing() {
+        Long rahulsId = 2L;
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, rahulsId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(rahulsId, APPLICATION_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(applicationRepository, never()).delete(any(JobApplication.class));
+    }
+
+    // ---------- changeStatus ----------
+
+    @Test
+    @DisplayName("changeStatus: a valid move updates the status and records history")
+    void changeStatusValidMoveRecordsHistory() {
+        JobApplication application = applicationWithStatus(APPLIED, LocalDate.of(2026, 10, 28));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(INTERVIEW, "  HR call scheduled  ", null));
+
+        assertThat(result.status()).isEqualTo(INTERVIEW);
+        verify(historyService).record(application, APPLIED, INTERVIEW, "HR call scheduled");
+        verify(applicationRepository).saveAndFlush(application);
+    }
+
+    @Test
+    @DisplayName("changeStatus (BR-05): an illegal move is rejected and nothing is saved")
+    void changeStatusIllegalMoveIsRejected() {
+        JobApplication application = applicationWithStatus(APPLIED, LocalDate.of(2026, 10, 28));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        assertThatThrownBy(() -> service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(HIRED, null, null)))
+                .isInstanceOf(InvalidStatusTransitionException.class)
+                .hasMessage("Cannot change status from Applied to Hired.");
+
+        assertThat(application.getStatus()).isEqualTo(APPLIED);
+        verifyNoInteractions(historyService);
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("changeStatus (BR-03): SAVED to APPLIED without a date uses today")
+    void changeStatusSavedToAppliedSetsToday() {
+        JobApplication application = applicationWithStatus(SAVED, null);
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(APPLIED, null, null));
+
+        assertThat(result.applicationDate()).isEqualTo(TODAY);
+    }
+
+    // ---------- helpers ----------
+
+    private static CreateApplicationRequest request(String companyName, String jobTitle,
+                                                    ApplicationStatus status, LocalDate applicationDate) {
+        return new CreateApplicationRequest(companyName, jobTitle, null, null, null,
+                null, null, null, applicationDate, status, null);
+    }
+
+    private JobApplication applicationWithStatus(ApplicationStatus status, LocalDate applicationDate) {
+        JobApplication application = new JobApplication(sanika, "Acme Corp", "Java Developer", status);
+        application.setApplicationDate(applicationDate);
+        return application;
+    }
+}
