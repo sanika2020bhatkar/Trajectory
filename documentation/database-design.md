@@ -163,7 +163,7 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 
 ## 6. Flyway Migration Plan
 
-Location: `trajectory-backend/src/main/resources/db/migration/`
+Location: `trajectory-project/src/main/resources/db/migration/`
 
 | File | Creates |
 |---|---|

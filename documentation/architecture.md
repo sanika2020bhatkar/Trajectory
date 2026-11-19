@@ -69,7 +69,7 @@ The backend uses a layered architecture (NFR-11). Each layer calls only the laye
 ```mermaid
 flowchart TB
   req[HTTP request] --> filter
-  filter[JwtAuthenticationFilter<br/>validates token, sets current user] --> controller
+  filter[Spring Security bearer token filter<br/>validates JWT, sets current user] --> controller
   controller[Controller<br/>maps HTTP to Java, validates DTOs with @Valid] --> service
   service[Service<br/>business rules, ownership checks, transactions] --> repository
   repository[Repository<br/>Spring Data JPA queries] --> database[(MySQL)]
@@ -79,7 +79,7 @@ flowchart TB
 
 | Layer | Does | Doesn't |
 |---|---|---|
-| Security filter | Reads the `Authorization` header, validates the JWT, sets the current user | Business logic |
+| Security filter | Spring Security's OAuth2 resource server support reads the `Authorization` header, validates the JWT with the `JwtDecoder` bean and sets the current user. Rejections return the standard 401 JSON through `JsonAuthenticationEntryPoint`. | Business logic |
 | Controller | Maps URLs to methods, validates request DTOs (`@Valid`), returns response DTOs and status codes | Business rules, database access |
 | Service | Business rules (BR-01 to BR-09), status transitions, duplicate check, ownership, transactions (`@Transactional`) | HTTP details |
 | Repository | Database queries (Spring Data JPA interfaces) | Business rules |
@@ -92,22 +92,25 @@ Packages are organized by feature, not by layer, so everything for one feature s
 
 ```
 com.trajectory
-├── TrajectoryApplication.java
-├── auth/            AuthController, AuthService, JwtService, JwtAuthenticationFilter, DTOs
+├── TrajectoryProjectApplication.java
+├── auth/            AuthController, AuthService, JwtService (issues tokens), DTOs
 ├── user/            UserController, UserService, UserRepository, User entity, DTOs
 ├── application/     JobApplicationController, JobApplicationService, JobApplicationRepository,
 │                    JobApplication entity, StatusTransitionPolicy, DTOs, enums
 ├── history/         StatusHistoryService, StatusHistoryRepository, StatusHistory entity, DTOs
 ├── dashboard/       DashboardController, DashboardService, DTOs
 └── common/
-    ├── config/      SecurityConfig, CorsConfig, OpenApiConfig, ClockConfig
-    ├── exception/   GlobalExceptionHandler, ErrorResponse, ErrorCode, custom exceptions
+    ├── config/      SecurityConfig, JwtConfig, CorsConfig, OpenApiConfig, ClockConfig
+    ├── exception/   GlobalExceptionHandler, JsonAuthenticationEntryPoint, ErrorResponse, ErrorCode,
+    │                ApiException and its subclasses
     └── dto/         PageResponse
 ```
 
 `StatusTransitionPolicy` holds the transition table from SRS 9.2 in one class, so it can be unit tested on its own (NFR-12) and used for both validation and `allowedNextStatuses`.
 
 `ClockConfig` provides a `Clock` bean set to `app.timezone` (Asia/Kolkata). Every "today" check uses it (BR-03, BR-04), and tests can replace it with a fixed date.
+
+`JwtConfig` provides the `JwtEncoder` (used by `JwtService` to sign tokens at login) and the `JwtDecoder` (used by Spring Security to check them on every request). Both use the HS256 key from `JWT_SECRET`. There is no hand-written JWT filter: Spring Security's built-in resource server support does the checking.
 
 ---
 
@@ -150,7 +153,7 @@ This flow shows every layer, the ownership check and the single transaction (NFR
 ```mermaid
 sequenceDiagram
   participant F as Frontend
-  participant Fl as JwtAuthenticationFilter
+  participant Fl as Security filter (bearer token)
   participant C as JobApplicationController
   participant S as JobApplicationService
   participant P as StatusTransitionPolicy
@@ -257,8 +260,8 @@ flowchart LR
 
 | Container | Image | Port | Notes |
 |---|---|---|---|
-| `mysql` | `mysql:8` | 3306 | Data kept in a named volume, so it survives restarts |
-| `backend` | Built from `trajectory-backend/Dockerfile` | 8080 | Starts after MySQL is healthy. Health check: `/actuator/health`. |
+| `mysql` | `mysql:8.4` | 3307 → 3306 | Data kept in a named volume, so it survives restarts. Host port 3307 avoids clashing with a locally installed MySQL on 3306. |
+| `backend` | Built from `trajectory-project/Dockerfile` | 8080 | Starts after MySQL is healthy. Health check: `/actuator/health`. |
 | `frontend` | Built from `trajectory-frontend/Dockerfile` | 5173 → 80 | Nginx serves the built React files |
 
 ### 6.2 Production
@@ -303,7 +306,7 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 
 | Concern | How it's handled |
 |---|---|
-| Authentication | Stateless JWT. `JwtAuthenticationFilter` runs on every request. |
+| Authentication | Stateless JWT (HS256). `JwtService` issues tokens at login; Spring Security's resource server support validates them on every request. |
 | Authorization | Every repository query includes the user ID. Other users' data returns `404` (NFR-01). |
 | Password storage | BCrypt (FR-AUTH-03) |
 | Validation | Bean Validation on request DTOs. Business rules in services. Frontend validation only for user experience (NFR-05). |
@@ -326,8 +329,9 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 3 | Feature-based packages | All code for a feature is in one place, which is easier to navigate than one huge `controller/` folder. |
 | 4 | Transition rules in one `StatusTransitionPolicy` class | One source of truth, easy to unit test, reused for validation and `allowedNextStatuses`. |
 | 5 | Injected `Clock` bean | Consistent time zone everywhere. Tests can fix the date. |
-| 6 | One repository with `trajectory-backend/` and `trajectory-frontend/` | Simpler for a portfolio project: one link, one README, one Docker Compose file. |
+| 6 | One repository with `trajectory-project/` (backend) and `trajectory-frontend/` | Simpler for a portfolio project: one link, one README, one Docker Compose file. |
 | 7 | Nginx serves the frontend in Docker | Small, fast image that serves static files. Matches production hosting. |
+| 8 | Spring Security's built-in JWT support (`spring-boot-starter-security-oauth2-resource-server`) instead of a hand-written filter or a third-party JWT library | Official, maintained by the Spring team and made for Spring Boot 4. Less security-critical code to write and maintain. |
 
 ---
 
@@ -337,3 +341,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 |---|---|---|---|
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial draft |
 | 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Java version changed from 21 to 25 |
+| 1.1 | 19 Nov 2026 | Sanika Bhatkar | Updated to match the built backend: `trajectory-project` folder, Spring Security's built-in JWT validation, `JwtConfig`, main class name, `mysql:8.4` on host port 3307 |

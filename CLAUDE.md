@@ -37,20 +37,20 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 
 ## Tech stack
 
-- Backend: Java 25, Spring Boot, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Flyway, MySQL, JWT, BCrypt, springdoc-openapi, Actuator, JUnit 5 + Mockito, Maven (wrapper)
+- Backend: Java 25, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA (Hibernate 7), Spring Security with its OAuth2 resource server JWT support (HS256), Bean Validation, Flyway, MySQL, BCrypt, springdoc-openapi 3.2.0, Actuator, JUnit 5 + Mockito + AssertJ, Maven wrapper (Maven 3.10.0), Docker
 - Frontend (later): React, TypeScript, Vite, Tailwind CSS, React Router, Axios, React Hook Form, Recharts
 
 ## Repository layout
 
 ```
-trajectory-backend/     Spring Boot app (created in step 1)
+trajectory-project/     Spring Boot app (backend)
 trajectory-frontend/    React app (after the backend)
 documentation/          Design docs and the Postman collection
 ```
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-backend/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run.
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run.
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -80,12 +80,19 @@ Then the React frontend, then deployment.
 
 ## Current status
 
-Planning, design and step 0 (environment setup) are complete. Next: step 1.
+Backend steps 1–10 are complete, plus the profile endpoints (`PUT /api/users/me`, `PUT /api/users/me/password`). Every endpoint in `api-design.md` is built. 46 unit tests pass (`StatusTransitionPolicyTest`, `JobApplicationServiceTest`, `UserServiceTest`).
 
-Decided for step 1:
-- Create the project with IntelliJ's Spring Boot generator, inside the repo root.
-- Maven, Java 25, Jar, Properties, Spring Boot 4.1.2 (3.5 is out of open-source support).
-- Group and package name: `com.trajectory`.
-- Folder/artifact name: `trajectory-backend` was suggested; Sanika may prefer `trajectory-project`. Confirm with her, then update the docs to match.
-- Dependencies: Spring Web, Spring Data JPA, MySQL Driver, Flyway Migration, Validation, Spring Boot Actuator. Spring Security is added in step 4. No Lombok: use Java records for DTOs.
-- Spring Boot 4 renamed some starters and moved to Jackson 3 and Hibernate 7. Point out differences from older 3.x tutorials when they come up.
+Next: the React frontend.
+
+Notes from the backend build:
+- Main class is `com.trajectory.TrajectoryProjectApplication`; group ID `com.trajectory`.
+- JWT: `JwtService` issues HS256 tokens; `JwtConfig` provides the `JwtEncoder` and `JwtDecoder`; Spring Security's resource server validates tokens. No hand-written filter. `JsonAuthenticationEntryPoint` returns the standard 401 JSON.
+- Errors: `ApiException` subclasses carry an `ErrorCode`; `GlobalExceptionHandler` builds `ErrorResponse`. `METHOD_NOT_ALLOWED` (405) was added beyond the original design.
+- Boot 4 / Hibernate 7 specifics: enum columns need `@JdbcTypeCode(SqlTypes.VARCHAR)` to validate against VARCHAR; Jackson 3 lives in `tools.jackson` (annotations still in `com.fasterxml.jackson.annotation`); starters are `spring-boot-starter-webmvc`, `spring-boot-starter-security-oauth2-resource-server`, per-feature `*-test` starters.
+- `TrajectoryProjectApplicationTests.contextLoads` needs a real MySQL and the env vars; run unit tests with `-Dtest=...` when those aren't set.
+- Local run: IntelliJ with env vars in the run configuration and the Windows `MySQL91` service started. Docker run: `docker compose up` from the repo root with a root `.env` (see `.env.example`); Docker MySQL is on host port 3307. Only one of the two can use port 8080 at a time.
+- PowerShell: wrap secret values in single quotes (`$` inside double quotes is a variable). Avoid `$` in `.env` values too (Docker Compose treats it the same way).
+- `JAVA_HOME` must point to the Java 25 JDK (it once pointed to Java 17 and broke the Maven build).
+- IntelliJ in use is 2025.2.2. Its Maven sync failed with "Unable to create injector" (Guice) on the Maven 3.10.0 wrapper; reopening the project from `pom.xml` fixed it. If it returns, set Maven home to Bundled or pin the wrapper to Maven 3.9.16.
+- Docker Desktop runs on WSL 2 (Virtual Machine Platform had to be enabled).
+- The repo lives in OneDrive. OneDrive once corrupted `.git` and locks `target/`; moving the repo outside OneDrive would avoid this.
