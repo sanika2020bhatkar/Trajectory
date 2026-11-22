@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import ProtectedRoute from './auth/ProtectedRoute'
 import Layout from './components/Layout'
 import ApplicationDetails from './pages/ApplicationDetails'
 import ApplicationForm from './pages/ApplicationForm'
@@ -11,27 +12,29 @@ import Profile from './pages/Profile'
 import Register from './pages/Register'
 
 function App() {
-  return (
-      <Routes>
-        {/* Public pages: no top bar */}
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+    return (
+        <Routes>
+            {/* Public pages: no top bar */}
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
 
-        {/* App pages: share the top bar from Layout */}
-        <Route element={<Layout />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/applications" element={<ApplicationsList />} />
-          <Route path="/applications/new" element={<ApplicationForm />} />
-          <Route path="/applications/:id" element={<ApplicationDetails />} />
-          <Route path="/applications/:id/edit" element={<ApplicationForm />} />
-          <Route path="/profile" element={<Profile />} />
-        </Route>
+            {/* App pages: only for logged-in users, and they share the top bar from Layout */}
+            <Route element={<ProtectedRoute />}>
+                <Route element={<Layout />}>
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/applications" element={<ApplicationsList />} />
+                    <Route path="/applications/new" element={<ApplicationForm />} />
+                    <Route path="/applications/:id" element={<ApplicationDetails />} />
+                    <Route path="/applications/:id/edit" element={<ApplicationForm />} />
+                    <Route path="/profile" element={<Profile />} />
+                </Route>
+            </Route>
 
-        {/* Anything else */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-  )
+            {/* Anything else */}
+            <Route path="*" element={<NotFound />} />
+        </Routes>
+    )
 }
 
 export default App

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 import Logo from './Logo'
 
 const links = [
@@ -10,10 +11,17 @@ const links = [
 
 function Layout() {
     const [dark, setDark] = useState(false)
+    const { user, logout } = useAuth()
+    const navigate = useNavigate()
 
     useEffect(() => {
         document.documentElement.classList.toggle('dark', dark)
     }, [dark])
+
+    const handleLogout = () => {
+        navigate('/login', { replace: true })
+        logout()
+    }
 
     return (
         <div className="min-h-screen bg-page text-ink">
@@ -45,12 +53,21 @@ function Layout() {
                         >
                             {dark ? 'Light mode' : 'Dark mode'}
                         </button>
-                        <Link
-                            to="/"
-                            className="flex h-11 items-center rounded-full px-4 text-sm font-medium text-muted hover:text-ink"
+                        <span
+                            role="img"
+                            aria-label={`Signed in as ${user?.fullName}`}
+                            title={user?.fullName}
+                            className="flex size-11 items-center justify-center rounded-full bg-surface-2 font-semibold"
+                        >
+              {user?.fullName.charAt(0).toUpperCase()}
+            </span>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="h-11 rounded-full px-4 text-sm font-medium text-muted hover:text-ink"
                         >
                             Log out
-                        </Link>
+                        </button>
                     </div>
                 </div>
             </header>
