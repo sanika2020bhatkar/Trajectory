@@ -68,3 +68,36 @@ export type PageResponse<T> = {
     first: boolean
     last: boolean
 }
+
+export type ApplicationDetail = {
+    id: number
+    companyName: string
+    jobTitle: string
+    jobDescription: string | null
+    jobUrl: string | null
+    location: string | null
+    workMode: WorkMode | null
+    jobSource: JobSource | null
+    employmentType: EmploymentType | null
+    applicationDate: string | null
+    status: ApplicationStatus
+    allowedNextStatuses: ApplicationStatus[]
+    notes: string | null
+    createdAt: string
+    updatedAt: string
+}
+
+// What the add and edit forms send. Edit ignores status (api-design.md 7.4).
+export type ApplicationRequest = {
+    companyName: string
+    jobTitle: string
+    jobDescription: string | null
+    jobUrl: string | null
+    location: string | null
+    workMode: WorkMode | null
+    jobSource: JobSource | null
+    employmentType: EmploymentType | null
+    applicationDate: string | null
+    status?: ApplicationStatus
+    notes: string | null
+}

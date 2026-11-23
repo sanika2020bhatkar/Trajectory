@@ -1,4 +1,10 @@
-import type { ApplicationStatus, ApplicationSummary, PageResponse } from '../types/api'
+import type {
+    ApplicationDetail,
+    ApplicationRequest,
+    ApplicationStatus,
+    ApplicationSummary,
+    PageResponse,
+} from '../types/api'
 import { api } from './client'
 
 export type ApplicationListQuery = {
@@ -25,5 +31,25 @@ export async function listApplications(
         paramsSerializer: { indexes: null },
         signal,
     })
+    return response.data
+}
+
+export async function getApplication(id: string): Promise<ApplicationDetail> {
+    const response = await api.get<ApplicationDetail>(`/applications/${id}`)
+    return response.data
+}
+
+export async function createApplication(
+    request: ApplicationRequest,
+    allowDuplicate = false,
+): Promise<ApplicationDetail> {
+    const response = await api.post<ApplicationDetail>('/applications', request, {
+        params: allowDuplicate ? { allowDuplicate: true } : undefined,
+    })
+    return response.data
+}
+
+export async function updateApplication(id: string, request: ApplicationRequest): Promise<ApplicationDetail> {
+    const response = await api.put<ApplicationDetail>(`/applications/${id}`, request)
     return response.data
 }
