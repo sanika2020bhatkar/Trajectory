@@ -115,3 +115,15 @@ export type ChangeStatusRequest = {
     note: string | null
     applicationDate: string | null
 }
+
+export type DashboardSummary = {
+    counts: {
+        total: number
+        active: number
+        interviews: number
+        offers: number
+        closed: number
+    }
+    statusDistribution: { status: ApplicationStatus; count: number }[]
+    recentApplications: ApplicationSummary[]
+}
