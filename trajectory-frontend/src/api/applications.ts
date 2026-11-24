@@ -3,6 +3,8 @@ import type {
     ApplicationRequest,
     ApplicationStatus,
     ApplicationSummary,
+    ChangeStatusRequest,
+    HistoryEntry,
     PageResponse,
 } from '../types/api'
 import { api } from './client'
@@ -52,4 +54,18 @@ export async function createApplication(
 export async function updateApplication(id: string, request: ApplicationRequest): Promise<ApplicationDetail> {
     const response = await api.put<ApplicationDetail>(`/applications/${id}`, request)
     return response.data
+}
+
+export async function changeStatus(id: string, request: ChangeStatusRequest): Promise<ApplicationDetail> {
+    const response = await api.patch<ApplicationDetail>(`/applications/${id}/status`, request)
+    return response.data
+}
+
+export async function getHistory(id: string): Promise<HistoryEntry[]> {
+    const response = await api.get<HistoryEntry[]>(`/applications/${id}/history`)
+    return response.data
+}
+
+export async function deleteApplication(id: string): Promise<void> {
+    await api.delete(`/applications/${id}`)
 }

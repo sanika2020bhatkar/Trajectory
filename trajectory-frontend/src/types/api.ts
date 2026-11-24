@@ -101,3 +101,17 @@ export type ApplicationRequest = {
     status?: ApplicationStatus
     notes: string | null
 }
+
+export type HistoryEntry = {
+    id: number
+    fromStatus: ApplicationStatus | null
+    toStatus: ApplicationStatus
+    note: string | null
+    changedAt: string
+}
+
+export type ChangeStatusRequest = {
+    status: ApplicationStatus
+    note: string | null
+    applicationDate: string | null
+}

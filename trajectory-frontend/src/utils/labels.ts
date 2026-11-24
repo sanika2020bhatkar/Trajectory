@@ -61,3 +61,14 @@ export function todayIso(): string {
     const day = String(now.getDate()).padStart(2, '0')
     return `${now.getFullYear()}-${month}-${day}`
 }
+
+// "2026-11-04T10:15:00Z" -> "4 Nov 2026, 3:45 pm" in the viewer's own time zone.
+export function formatDateTime(isoTimestamp: string): string {
+    return new Date(isoTimestamp).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+    })
+}
