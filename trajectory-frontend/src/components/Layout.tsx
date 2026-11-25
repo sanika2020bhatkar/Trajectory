@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { useTheme } from '../theme/ThemeContext'
 import Logo from './Logo'
 
 const links = [
@@ -10,13 +10,10 @@ const links = [
 ]
 
 function Layout() {
-    const [dark, setDark] = useState(false)
     const { user, logout } = useAuth()
+    const { resolvedTheme, setTheme } = useTheme()
     const navigate = useNavigate()
-
-    useEffect(() => {
-        document.documentElement.classList.toggle('dark', dark)
-    }, [dark])
+    const dark = resolvedTheme === 'dark'
 
     const handleLogout = () => {
         navigate('/login', { replace: true })
@@ -48,7 +45,7 @@ function Layout() {
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => setDark(!dark)}
+                            onClick={() => setTheme(dark ? 'light' : 'dark')}
                             className="h-11 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface"
                         >
                             {dark ? 'Light mode' : 'Dark mode'}
@@ -59,8 +56,8 @@ function Layout() {
                             title={user?.fullName}
                             className="flex size-11 items-center justify-center rounded-full bg-surface-2 font-semibold"
                         >
-              {user?.fullName.charAt(0).toUpperCase()}
-            </span>
+                            {user?.fullName.charAt(0).toUpperCase()}
+                        </span>
                         <button
                             type="button"
                             onClick={handleLogout}

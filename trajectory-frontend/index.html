@@ -11,6 +11,14 @@
           rel="stylesheet"
   />
   <title>Trajectory</title>
+  <script>
+    // Runs before React loads, so a dark-mode user never sees a flash of the light theme.
+    try {
+      var theme = localStorage.getItem('trajectory.theme') || 'system'
+      var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      if (dark) document.documentElement.classList.add('dark')
+    } catch (e) {}
+  </script>
 </head>
 <body>
 <div id="root"></div>

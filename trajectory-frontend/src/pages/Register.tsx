@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { register as registerUser } from '../api/auth'
 import { toErrorResponse } from '../api/client'
@@ -34,13 +34,15 @@ function Register() {
         handleSubmit,
         setError,
         getValues,
-        watch,
+        getFieldState,
+        trigger,
+        control,
         formState: { errors, isSubmitting },
     } = useForm<RegisterForm>({ mode: 'onTouched' })
 
     // Live check while typing: show a tick once both boxes are filled in and equal.
-    const password = watch('password')
-    const confirmPassword = watch('confirmPassword')
+    const password = useWatch({ control, name: 'password' })
+    const confirmPassword = useWatch({ control, name: 'confirmPassword' })
     const passwordsMatch = Boolean(password) && password === confirmPassword
 
     if (user) {
@@ -113,7 +115,11 @@ function Register() {
                         autoComplete="new-password"
                         aria-invalid={errors.password ? true : undefined}
                         {...register('password', {
-                            deps: ['confirmPassword'],
+                            // Re-check the confirm box only once it has been visited,
+                            // so it doesn't complain while it's still empty.
+                            onChange: () => {
+                                if (getFieldState('confirmPassword').isTouched) void trigger('confirmPassword')
+                            },
                             required: 'Password is required.',
                             minLength: { value: 8, message: 'Password must be 8 to 72 characters.' },
                             maxLength: { value: 72, message: 'Password must be 8 to 72 characters.' },
@@ -136,8 +142,8 @@ function Register() {
                     />
                     {passwordsMatch && !errors.confirmPassword && (
                         <span role="status" className="text-sm font-medium text-ink">
-              ✓ Passwords match
-            </span>
+                            ✓ Passwords match
+                        </span>
                     )}
                 </Field>
 

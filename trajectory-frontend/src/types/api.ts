@@ -127,3 +127,13 @@ export type DashboardSummary = {
     statusDistribution: { status: ApplicationStatus; count: number }[]
     recentApplications: ApplicationSummary[]
 }
+
+export type UpdateProfileRequest = {
+    fullName: string
+}
+
+export type ChangePasswordRequest = {
+    currentPassword: string
+    newPassword: string
+    confirmNewPassword: string
+}
