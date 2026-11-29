@@ -1,32 +1,37 @@
-# React + TypeScript + Vite
+# Trajectory frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React app for [Trajectory](../README.md): React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Axios and React Hook Form.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+With the backend running on port 8080:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Open <http://localhost:5173>.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server with instant reload |
+| `npm run build` | Type-checks and builds the production files into `dist/` |
+| `npm run lint` | Checks the code with oxlint |
+
+## Configuration
+
+`VITE_API_BASE_URL` sets the API address. It is `http://localhost:8080/api` in `.env.development`, and `/api` in the Docker image, where Nginx forwards it to the backend.
+
+## Structure
+
+```
+src/
+  api/          Axios client and one file per API area
+  auth/         Login state (AuthContext) and protected routes
+  theme/        Light / Dark / System theme
+  components/   Shared pieces: layout, fields, dialogs, badges
+  pages/        One file per page
+  types/        TypeScript shapes matching the API
+  utils/        Labels and date formatting
+```
