@@ -27,9 +27,13 @@ function ApplicationDetails() {
     const { id = '' } = useParams()
     const navigate = useNavigate()
 
-    const [application, setApplication] = useState<ApplicationDetail | null>(null)
+    const [loaded, setLoaded] = useState<ApplicationDetail | null>(null)
     const [history, setHistory] = useState<HistoryEntry[]>([])
-    const [loadError, setLoadError] = useState<ErrorResponse | null>(null)
+    // Remember which id an error or a loaded application belongs to, so opening
+    // another application never shows the previous one's data or error.
+    const [failed, setFailed] = useState<{ id: string; error: ErrorResponse } | null>(null)
+    const application = loaded && String(loaded.id) === id ? loaded : null
+    const loadError = failed?.id === id ? failed.error : null
     const [statusOpen, setStatusOpen] = useState(false)
     const [deleteOpen, setDeleteOpen] = useState(false)
     const [deleting, setDeleting] = useState(false)
@@ -38,16 +42,14 @@ function ApplicationDetails() {
     // Load the application and its history together when the page opens.
     useEffect(() => {
         let ignore = false
-        setApplication(null)
-        setLoadError(null)
         Promise.all([getApplication(id), getHistory(id)])
             .then(([detail, entries]) => {
                 if (ignore) return
-                setApplication(detail)
+                setLoaded(detail)
                 setHistory(entries)
             })
             .catch((err) => {
-                if (!ignore) setLoadError(toErrorResponse(err))
+                if (!ignore) setFailed({ id, error: toErrorResponse(err) })
             })
         return () => {
             ignore = true
@@ -56,7 +58,7 @@ function ApplicationDetails() {
 
     // After a status change: show the new status at once, then fetch the new history entry.
     const handleStatusChanged = async (updated: ApplicationDetail) => {
-        setApplication(updated)
+        setLoaded(updated)
         setStatusOpen(false)
         try {
             setHistory(await getHistory(id))

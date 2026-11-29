@@ -17,7 +17,8 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<UserResponse | null>(null)
-    const [loading, setLoading] = useState(true)
+    // Only wait at start-up if there is a saved token to check.
+    const [loading, setLoading] = useState(() => tokenStorage.get() !== null)
 
     const logout = useCallback(() => {
         tokenStorage.clear()
@@ -28,10 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         setUnauthorizedHandler(logout)
 
-        if (!tokenStorage.get()) {
-            setLoading(false)
-            return
-        }
+        if (!tokenStorage.get()) return
         getMe()
             .then(setUser)
             .catch(() => logout())

@@ -1,0 +1,29 @@
+import { useEffect } from 'react'
+import { matchPath, useLocation } from 'react-router'
+
+// The text in the browser tab for each page. More specific paths come first.
+const TITLES: { path: string; title: string }[] = [
+    { path: '/', title: 'Trajectory · Job application tracker' },
+    { path: '/login', title: 'Log in · Trajectory' },
+    { path: '/register', title: 'Create account · Trajectory' },
+    { path: '/dashboard', title: 'Dashboard · Trajectory' },
+    { path: '/applications', title: 'Applications · Trajectory' },
+    { path: '/applications/new', title: 'Add application · Trajectory' },
+    { path: '/applications/:id/edit', title: 'Edit application · Trajectory' },
+    { path: '/applications/:id', title: 'Application details · Trajectory' },
+    { path: '/profile', title: 'Profile · Trajectory' },
+]
+
+// Draws nothing; it only updates document.title whenever the address changes.
+function PageTitle() {
+    const { pathname } = useLocation()
+
+    useEffect(() => {
+        const match = TITLES.find((entry) => matchPath(entry.path, pathname))
+        document.title = match ? match.title : 'Page not found · Trajectory'
+    }, [pathname])
+
+    return null
+}
+
+export default PageTitle

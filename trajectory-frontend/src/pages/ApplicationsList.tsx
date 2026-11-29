@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { listApplications } from '../api/applications'
 import { toErrorResponse } from '../api/client'
@@ -27,10 +27,19 @@ function ApplicationsList() {
     const page = Number(searchParams.get('page') ?? '0')
 
     const [searchText, setSearchText] = useState(search)
+    // If the address bar's search changes from outside the box (Back button, a link),
+    // copy it into the box. Adjusting state during render is React's recommended way.
+    const [lastSearch, setLastSearch] = useState(search)
+    if (search !== lastSearch) {
+        setLastSearch(search)
+        if (searchText.trim() !== search) setSearchText(search)
+    }
     const [result, setResult] = useState<PageResponse<ApplicationSummary> | null>(null)
     const [error, setError] = useState<string | null>(null)
-    const [loading, setLoading] = useState(true)
     const [reloadKey, setReloadKey] = useState(0)
+    // Which filters the list on screen belongs to. While it differs from the current filters, we're loading.
+    const [loadedKey, setLoadedKey] = useState<string | null>(null)
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
     // Change some filters. Unless the page itself changes, go back to the first page.
     // Starts from the address bar as it is right now, so a delayed search can't undo a newer change.
@@ -51,23 +60,33 @@ function ApplicationsList() {
     }
 
     // Wait until typing pauses for 300 ms before searching, instead of on every key.
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            if (searchText.trim() !== search) {
-                updateParams({ search: searchText.trim() || null }, true)
+    const handleSearchChange = (value: string) => {
+        setSearchText(value)
+        clearTimeout(searchTimer.current)
+        searchTimer.current = setTimeout(() => {
+            const current = new URLSearchParams(window.location.search).get('search') ?? ''
+            if (value.trim() !== current) {
+                updateParams({ search: value.trim() || null }, true)
             }
         }, 300)
-        return () => clearTimeout(timer)
-    }, [searchText])
+    }
+
+    // Don't leave a pending search behind when leaving the page.
+    useEffect(() => () => clearTimeout(searchTimer.current), [])
 
     // Load the list whenever the filters in the address bar change.
     const statusKey = statuses.join(',')
+    const queryKey = [search, statusKey, sort, page, reloadKey].join('|')
+    const loading = loadedKey !== queryKey
+
     useEffect(() => {
         const controller = new AbortController()
-        setLoading(true)
-        setError(null)
-        listApplications({ search, statuses, sort, page, size: PAGE_SIZE }, controller.signal)
-            .then(setResult)
+        const statusList = statusKey ? (statusKey.split(',') as ApplicationStatus[]) : []
+        listApplications({ search, statuses: statusList, sort, page, size: PAGE_SIZE }, controller.signal)
+            .then((data) => {
+                setResult(data)
+                setError(null)
+            })
             .catch((err) => {
                 if (!controller.signal.aborted) {
                     setError(toErrorResponse(err).message)
@@ -75,11 +94,11 @@ function ApplicationsList() {
             })
             .finally(() => {
                 if (!controller.signal.aborted) {
-                    setLoading(false)
+                    setLoadedKey(queryKey)
                 }
             })
         return () => controller.abort()
-    }, [search, statusKey, sort, page, reloadKey])
+    }, [search, statusKey, sort, page, queryKey])
 
     const toggleStatus = (status: ApplicationStatus) => {
         const next = statuses.includes(status) ? statuses.filter((s) => s !== status) : [...statuses, status]
@@ -109,7 +128,7 @@ function ApplicationsList() {
                     <input
                         type="search"
                         value={searchText}
-                        onChange={(event) => setSearchText(event.target.value)}
+                        onChange={(event) => handleSearchChange(event.target.value)}
                         placeholder="Company or job title"
                         className="h-13 rounded-2xl border border-line-strong bg-surface px-4 text-base outline-none focus:border-accent"
                     />
@@ -134,6 +153,7 @@ function ApplicationsList() {
                         <button
                             type="button"
                             onClick={() => {
+                                clearTimeout(searchTimer.current)
                                 setSearchText('')
                                 updateParams({ search: null, status: [] })
                             }}
@@ -166,7 +186,7 @@ function ApplicationsList() {
             </div>
 
             {/* The list */}
-            {error ? (
+            {error && !loading ? (
                 <EmptyState
                     title="Couldn't load your applications"
                     action={
@@ -213,27 +233,27 @@ function ApplicationsList() {
                                         to={`/applications/${application.id}`}
                                         className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-surface-2 sm:flex-nowrap sm:px-6"
                                     >
-                    <span
-                        aria-hidden="true"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 font-display text-lg font-bold"
-                    >
-                      {application.companyName.charAt(0).toUpperCase()}
-                    </span>
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 font-display text-lg font-bold"
+                                        >
+                                            {application.companyName.charAt(0).toUpperCase()}
+                                        </span>
                                         <span className="flex min-w-0 grow flex-col gap-1">
-                      <span className="truncate font-semibold">{application.jobTitle}</span>
-                      <span className="truncate text-sm text-muted">
-                        {[
-                            application.companyName,
-                            application.location,
-                            application.workMode && WORK_MODE_LABELS[application.workMode],
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                      </span>
-                    </span>
+                                            <span className="truncate font-semibold">{application.jobTitle}</span>
+                                            <span className="truncate text-sm text-muted">
+                                                {[
+                                                    application.companyName,
+                                                    application.location,
+                                                    application.workMode && WORK_MODE_LABELS[application.workMode],
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
+                                        </span>
                                         <span className="text-sm whitespace-nowrap text-muted">
-                      {application.applicationDate ? formatDate(application.applicationDate) : 'Not applied yet'}
-                    </span>
+                                            {application.applicationDate ? formatDate(application.applicationDate) : 'Not applied yet'}
+                                        </span>
                                         <StatusBadge status={application.status} />
                                     </Link>
                                 </li>
