@@ -83,7 +83,6 @@ When the frontend gets a `401` from any protected endpoint, it deletes the token
 | `400 Bad Request` | Validation failed or the request is malformed |
 | `401 Unauthorized` | Not logged in, bad token, or wrong login credentials |
 | `404 Not Found` | Resource doesn't exist or isn't the user's |
-| `405 Method Not Allowed` | The URL exists but not for that HTTP method (e.g. `GET /api/auth/login`) |
 | `409 Conflict` | Duplicate email, possible duplicate application, or invalid status transition |
 | `500 Internal Server Error` | Unexpected server error. No stack trace or internal details are returned. |
 
@@ -129,7 +128,6 @@ Every error uses the same structure (NFR-06):
 | `UNAUTHORIZED` | 401 | Missing, invalid or expired token |
 | `INVALID_CREDENTIALS` | 401 | Wrong email or password at login |
 | `NOT_FOUND` | 404 | Resource doesn't exist or belongs to another user |
-| `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method for an existing URL |
 | `EMAIL_ALREADY_EXISTS` | 409 | Registering with an email that's already in use (BR-02) |
 | `POSSIBLE_DUPLICATE` | 409 | Creating an application that looks like an existing one (BR-06) |
 | `INVALID_STATUS_TRANSITION` | 409 | Status change not allowed by SRS 9.2 (BR-05, BR-07) |
@@ -253,9 +251,8 @@ Provided by Spring Boot Actuator. Used by Docker and the hosting platform to che
 
 **Response `200 OK`**
 ```json
-{ "groups": ["liveness", "readiness"], "status": "UP" }
+{ "status": "UP" }
 ```
-`groups` lists the liveness and readiness probes Spring Boot adds automatically. Clients only need `status`.
 
 ---
 
@@ -654,4 +651,3 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 |---|---|---|---|
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial draft |
 | 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Resolved open questions: app time zone, offers count, error fields |
-| 1.1 | 19 Nov 2026 | Sanika Bhatkar | Added `405 METHOD_NOT_ALLOWED`; health response shows probe groups |
