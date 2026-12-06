@@ -32,6 +32,12 @@ The schema is created and changed only through Flyway migrations (NFR-08).
 erDiagram
   USERS ||--o{ JOB_APPLICATIONS : owns
   JOB_APPLICATIONS ||--o{ APPLICATION_STATUS_HISTORY : records
+  USERS ||--o{ STORED_FILES : owns
+  STORED_FILES ||--|| STORED_FILE_DATA : "bytes in"
+  USERS ||--o{ RESUMES : has
+  RESUMES ||--|{ RESUME_VERSIONS : versions
+  STORED_FILES ||--o| RESUME_VERSIONS : "file of"
+  RESUME_VERSIONS |o--o{ JOB_APPLICATIONS : "sent with"
   USERS {
     bigint id PK
     varchar full_name
@@ -54,6 +60,7 @@ erDiagram
     date application_date
     varchar status
     text notes
+    bigint resume_version_id FK
     timestamp created_at
     timestamp updated_at
   }
@@ -65,6 +72,32 @@ erDiagram
     varchar note
     timestamp changed_at
   }
+  STORED_FILES {
+    bigint id PK
+    bigint user_id FK
+    varchar original_filename
+    varchar content_type
+    int size_bytes
+    timestamp uploaded_at
+  }
+  STORED_FILE_DATA {
+    bigint file_id PK, FK
+    mediumblob data
+  }
+  RESUMES {
+    bigint id PK
+    bigint user_id FK
+    varchar name
+    timestamp created_at
+    timestamp updated_at
+  }
+  RESUME_VERSIONS {
+    bigint id PK
+    bigint resume_id FK
+    int version_number
+    bigint file_id FK, UK
+    timestamp created_at
+  }
 ```
 
 GitHub renders this Mermaid block as a diagram automatically.
@@ -75,6 +108,12 @@ GitHub renders this Mermaid block as a diagram automatically.
 |---|---|---|
 | `users` → `job_applications` | One-to-many | Each application belongs to exactly one user. A user can have zero or more applications. |
 | `job_applications` → `application_status_history` | One-to-many | Each history entry belongs to exactly one application. An application has one or more entries (one is created on creation). |
+| `users` → `stored_files` | One-to-many | Every uploaded file belongs to one user. Generic, so v1.3 certificate PDFs reuse it. |
+| `stored_files` → `stored_file_data` | One-to-one | The bytes live in a separate table, so listing files never loads them. |
+| `users` → `resumes` | One-to-many | A user has 0–10 resumes (BR-10). |
+| `resumes` → `resume_versions` | One-to-many | A resume has 1–10 versions (BR-10). |
+| `resume_versions` → `stored_files` | One-to-one | Each version points to exactly one PDF. |
+| `resume_versions` → `job_applications` | One-to-many (optional) | An application links to zero or one version; one version can be used for many applications. |
 
 ---
 
@@ -108,6 +147,7 @@ GitHub renders this Mermaid block as a diagram automatically.
 | `application_date` | DATE | Yes | | | Required unless status is `SAVED` (BR-03) |
 | `status` | VARCHAR(20) | No | `'APPLIED'` | | See 3.4 |
 | `notes` | TEXT | Yes | | | Up to 5,000 characters |
+| `resume_version_id` | BIGINT | Yes | | FK → `resume_versions.id`, ON DELETE SET NULL | Exact resume version sent (BR-12). Required by the service when status is not `SAVED`. Added in V6. |
 | `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
 | `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
 
@@ -129,6 +169,50 @@ History rows are insert-only. The application never updates or deletes them dire
 `SAVED`, `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `OFFER_RECEIVED`, `HIRED`, `NOT_SELECTED`, `WITHDRAWN`
 
 Allowed transitions are enforced in the service layer, not the database. See `SRS.md` section 9.2.
+
+### 3.5 `stored_files` (v1.1)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `original_filename` | VARCHAR(255) | No | | | Name as uploaded |
+| `content_type` | VARCHAR(100) | No | | | `application/pdf` in v1.1 |
+| `size_bytes` | INT | No | | | At most 2,097,152 (BR-11) |
+| `uploaded_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+
+Index: `idx_file_user (user_id)`.
+
+### 3.6 `stored_file_data` (v1.1)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `file_id` | BIGINT | No | | PK, FK → `stored_files.id`, ON DELETE CASCADE | |
+| `data` | MEDIUMBLOB | No | | | The file itself |
+
+### 3.7 `resumes` (v1.1)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `name` | VARCHAR(100) | No | | | e.g. "Tech Resume" |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_resume_user (user_id)`.
+
+### 3.8 `resume_versions` (v1.1)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `resume_id` | BIGINT | No | | FK → `resumes.id`, ON DELETE CASCADE | |
+| `version_number` | INT | No | | UNIQUE (`resume_id`, `version_number`) | 1, 2, 3 … never reused (BR-13) |
+| `file_id` | BIGINT | No | | UNIQUE, FK → `stored_files.id`, ON DELETE CASCADE | The PDF |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+
+Deleting a version or resume: the service deletes the versions' `stored_files` rows; the foreign keys then remove the bytes and the version rows, and set `job_applications.resume_version_id` to NULL.
 
 ---
 
@@ -158,6 +242,11 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 | 6 | Transition rules enforced in Java, not the database | The rules are business logic. Keeping them in the service layer makes them easy to unit test (NFR-12). |
 | 7 | BIGINT IDs | Standard for JPA `Long` IDs, with no practical upper limit. |
 | 8 | Timestamps set by the database | Consistent times, whatever the client's time zone or clock. |
+| 9 | Files stored in the database, not on disk | The free hosting platform (Render) has no permanent disk, so files saved there would be lost when the server sleeps. Resume PDFs are small (about 100–300 KB). |
+| 10 | Generic `stored_files` table | Resumes use it in v1.1; certificate PDFs (v1.3) reuse it without a new storage design. |
+| 11 | File bytes in a separate `stored_file_data` table | Listing resumes and versions reads only small rows; the PDF is read only when previewed or downloaded. |
+| 12 | Applications link to a version, not a resume | An application must show exactly what was sent, even after newer versions are uploaded. |
+| 13 | ON DELETE SET NULL for `job_applications.resume_version_id` | Deleting a resume never deletes applications (BR-14). |
 
 ---
 
@@ -170,19 +259,20 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V1__create_users_table.sql` | `users` |
 | `V2__create_job_applications_table.sql` | `job_applications` and its indexes |
 | `V3__create_application_status_history_table.sql` | `application_status_history` and its index |
+| `V4__create_stored_files_tables.sql` | `stored_files` and `stored_file_data` |
+| `V5__create_resumes_tables.sql` | `resumes` and `resume_versions` |
+| `V6__add_resume_version_to_job_applications.sql` | `job_applications.resume_version_id` and its foreign key |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
 ---
 
-## 7. Planned for v1.1
+## 7. Planned for later
 
 Each item below will be a new migration.
 
 | Change | Detail |
 |---|---|
-| New table `resumes` | `id`, `user_id` (FK), `display_name`, `original_filename`, `content_type`, `size_bytes`, `storage_path`, `uploaded_at` |
-| New column `job_applications.resume_id` | Nullable FK → `resumes.id`, ON DELETE SET NULL |
 | New table `interviews` | `id`, `application_id` (FK), `round_name`, `interview_type`, `scheduled_at`, `meeting_link`, `outcome`, `notes`, `created_at`, `updated_at` |
 | New table `password_reset_tokens` | For forgot password (FR-AUTH-09) |
 
@@ -193,3 +283,4 @@ Each item below will be a new migration.
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial version |
+| 1.1 | 1 Dec 2026 | Sanika Bhatkar | Stored files, resumes and versions (3.5–3.8), `job_applications.resume_version_id`, migrations V4–V6, decisions 9–13 |

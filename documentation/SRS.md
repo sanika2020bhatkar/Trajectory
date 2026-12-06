@@ -65,8 +65,21 @@ Trajectory gives them one place for every application, its current status and it
 - Dashboard with summary counts and status distribution chart
 - Deployed, publicly accessible demo
 
-### 4.2 Planned: v1.1+ (post-launch)
-- Resume upload and versioning (PDF/DOCX)
+### 4.2 Roadmap after v1.0
+
+**v1.1: Resumes and Security**
+- Resumes page: create resumes (e.g. "Tech Resume", "Marketing Resume") and keep every version (v1, v2, …) until the user deletes it
+- A resume version on every application (required except for Saved), chosen or uploaded from the application form
+- Side-by-side PDF preview on the application form and the details page
+- Change password moves to its own Security page
+
+**v1.2: Auto-fill**
+- Fill the application form from a pasted job link (company career pages) or pasted job description (LinkedIn, Naukri, Indeed), checked by the user before saving; accuracy measured against a test set
+
+**v1.3: My Details**
+- A personal toolkit for application forms: quick details as label + value (phone, addresses, links) with copy buttons, certifications (ID, dates, expiry, PDF), projects and experience. Not for government ID numbers or passwords for other sites.
+
+**Later**
 - Interview round tracking
 - Scheduled "No Response" flag for stale applications
 - Forgot password via email
@@ -110,7 +123,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-AUTH-05 | The system shall require a valid JWT for all endpoints except register, login and health check. | M |
 | FR-AUTH-06 | The system shall allow a user to log out (client discards the token). | M |
 | FR-AUTH-07 | The system shall allow a user to view and edit their profile (full name). | M |
-| FR-AUTH-08 | The system shall allow a user to change their password after confirming the current one. | S |
+| FR-AUTH-08 | The system shall allow a user to change their password after confirming the current one, on a separate Security page (not the Profile page). | S |
 | FR-AUTH-09 | The system shall allow a user to reset a forgotten password via email. | L |
 
 ### 6.2 Job application management
@@ -177,11 +190,30 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-UI-02 | The system shall let the user switch theme from a toggle in the top bar and from the Appearance setting on the Profile page. | S |
 | FR-UI-03 | The system shall remember the chosen theme in the browser (localStorage). No backend change is needed. | S |
 
-### 6.6 Later modules (v1.1+, summary only)
+### 6.6 Resumes (v1.1)
+
+Priorities in this section apply to v1.1. A **resume** is a named document (e.g. "Tech Resume"); each upload of it is a **version** (v1, v2, …).
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-RES-01 | Upload, name, list, download and delete resume versions (PDF/DOCX, max 5 MB); link one to an application. | L |
+| FR-RES-01 | The system shall provide a Resumes page, reached from the main navigation. | M |
+| FR-RES-02 | The system shall let a user create a resume by giving it a name and uploading its first version: a PDF of at most 2 MB. | M |
+| FR-RES-03 | The system shall let a user upload a new version of an existing resume. Older versions are kept. | M |
+| FR-RES-04 | The system shall list each resume with all its versions (version number, file name, size, upload date, and how many applications use it), newest first. | M |
+| FR-RES-05 | The system shall let a user preview any version inside the page, open it in a new tab, or download it. | M |
+| FR-RES-06 | The system shall let a user rename a resume. | S |
+| FR-RES-07 | The system shall let a user delete a single version or a whole resume (all its versions), after a confirmation that says how many applications use it. | M |
+| FR-RES-08 | When adding or editing an application, the system shall let the user choose a resume and version (the latest by default), or upload a new resume or a new version without leaving the form. | M |
+| FR-RES-09 | The application form shall show a preview of the chosen resume version beside the form (below it on narrow screens). | M |
+| FR-RES-10 | The application details page shall show the linked resume and version, with a preview and buttons to open or download it. | M |
+| FR-RES-11 | Changing status from Saved to Applied shall ask for a resume version if the application has none. | M |
+
+### 6.7 Later modules (summary only)
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (v1.2). | L |
+| FR-DET-01 | My Details: quick details, certifications, projects and experience with copy buttons (v1.3). | L |
 | FR-INT-01 | Add, edit and delete interview rounds per application (round name, date/time, type, meeting link, notes, outcome). | L |
 | FR-EXP-01 | Export the user's applications to CSV. | L |
 
@@ -212,7 +244,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 
 | ID | Rule |
 |---|---|
-| BR-01 | A user can access only their own applications, history and profile. |
+| BR-01 | A user can access only their own applications, history, resumes, files and profile. |
 | BR-02 | Email addresses are unique and case-insensitive. |
 | BR-03 | Application date is required for every status except Saved. When an application moves from Saved to Applied without a date, the system sets it to today's date. |
 | BR-04 | Application date cannot be in the future. "Today" for BR-03 and BR-04 is determined in the application's configured time zone (default Asia/Kolkata), not the server's clock. |
@@ -221,6 +253,11 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | BR-07 | Terminal statuses (Hired, Not Selected, Withdrawn) cannot be changed in v1. |
 | BR-08 | Deleting an application also deletes its history entries. |
 | BR-09 | History entries are created only by the system and are read-only. |
+| BR-10 | A user can have at most 10 resumes, and each resume at most 10 versions. |
+| BR-11 | A resume version must be a PDF file of at most 2 MB. The type is checked from the file's content, not only its name. |
+| BR-12 | An application whose status is not Saved must have a resume version. It can only link to a version owned by the same user. |
+| BR-13 | Version numbers are assigned automatically (v1, v2, …) and never reused or renumbered, even after a version is deleted. |
+| BR-14 | Deleting a version or resume never deletes applications. Applications that used it show "Resume deleted", and must get a new version the next time they are edited. |
 
 ---
 
@@ -341,6 +378,18 @@ v1.0 is complete when all of the following are true:
 10. The app runs locally with `docker compose up` and is deployed at a public URL.
 11. The README includes a project overview, architecture diagram, tech stack, setup steps and a demo GIF or screenshots.
 
+### 11.1 Acceptance criteria (v1.1)
+
+1. A user can create a resume with a PDF up to 2 MB, add new versions, and keeps all old versions until deleting them.
+2. A larger file or a non-PDF is rejected with a clear message.
+3. A user cannot see, preview or download another user's resumes or files (404).
+4. Adding an application with any status except Saved requires a resume version; one can be uploaded from the form.
+5. The application form and details page show the chosen version in a preview beside the details.
+6. An application keeps the exact version it was sent with, even after newer versions are uploaded.
+7. Deleting a version or resume leaves its applications intact, showing "Resume deleted".
+8. Change password is on its own Security page and still requires the current password.
+9. All of this works locally, in Docker and in the deployed app.
+
 ---
 
 ## 12. Technology Stack
@@ -381,3 +430,4 @@ v1.0 is complete when all of the following are true:
 | 1.0.2 | 5 Nov 2026 | Sanika Bhatkar | Added code and path to error structure (NFR-06), app time zone (BR-04), offers definition (FR-DSH-02) |
 | 1.0.3 | 5 Nov 2026 | Sanika Bhatkar | Added light/dark theme requirements (section 6.5) |
 | 1.0.4 | 5 Nov 2026 | Sanika Bhatkar | Java version changed from 21 to 25 (LTS) |
+| 1.1 | 1 Dec 2026 | Sanika Bhatkar | v1.1 scope: resumes with versions, resume per application, PDF preview (6.6, BR-10–14), Security page (FR-AUTH-08); roadmap for v1.2 auto-fill and v1.3 My Details |

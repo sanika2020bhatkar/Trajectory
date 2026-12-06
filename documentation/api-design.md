@@ -34,6 +34,13 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 12 | PATCH | `/api/applications/{id}/status` | Yes | Change status | FR-STS-01–03 |
 | 13 | GET | `/api/applications/{id}/history` | Yes | Get activity history | FR-STS-05 |
 | 14 | GET | `/api/dashboard/summary` | Yes | Dashboard counts, chart and recent list | FR-DSH-01–04 |
+| 15 | GET | `/api/resumes` | Yes | List resumes with their versions | FR-RES-04 |
+| 16 | POST | `/api/resumes` | Yes | Create a resume with its first version (multipart) | FR-RES-02 |
+| 17 | PUT | `/api/resumes/{id}` | Yes | Rename a resume | FR-RES-06 |
+| 18 | DELETE | `/api/resumes/{id}` | Yes | Delete a resume and all its versions | FR-RES-07 |
+| 19 | POST | `/api/resumes/{id}/versions` | Yes | Upload a new version (multipart) | FR-RES-03 |
+| 20 | DELETE | `/api/resumes/{id}/versions/{versionId}` | Yes | Delete one version | FR-RES-07 |
+| 21 | GET | `/api/resumes/{id}/versions/{versionId}/file` | Yes | The PDF, for preview or download | FR-RES-05 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -83,7 +90,10 @@ When the frontend gets a `401` from any protected endpoint, it deletes the token
 | `400 Bad Request` | Validation failed or the request is malformed |
 | `401 Unauthorized` | Not logged in, bad token, or wrong login credentials |
 | `404 Not Found` | Resource doesn't exist or isn't the user's |
-| `409 Conflict` | Duplicate email, possible duplicate application, or invalid status transition |
+| `405 Method Not Allowed` | The URL exists but not for that HTTP method (e.g. `GET /api/auth/login`) |
+| `409 Conflict` | Duplicate email, possible duplicate application, invalid status transition, or resume limit reached |
+| `413 Payload Too Large` | Uploaded file is over the size limit |
+| `415 Unsupported Media Type` | Uploaded file is not an accepted type |
 | `500 Internal Server Error` | Unexpected server error. No stack trace or internal details are returned. |
 
 `403 Forbidden` is not used in v1. There is only one user role, and ownership failures return `404`.
@@ -128,9 +138,13 @@ Every error uses the same structure (NFR-06):
 | `UNAUTHORIZED` | 401 | Missing, invalid or expired token |
 | `INVALID_CREDENTIALS` | 401 | Wrong email or password at login |
 | `NOT_FOUND` | 404 | Resource doesn't exist or belongs to another user |
+| `METHOD_NOT_ALLOWED` | 405 | Wrong HTTP method for an existing URL |
 | `EMAIL_ALREADY_EXISTS` | 409 | Registering with an email that's already in use (BR-02) |
 | `POSSIBLE_DUPLICATE` | 409 | Creating an application that looks like an existing one (BR-06) |
 | `INVALID_STATUS_TRANSITION` | 409 | Status change not allowed by SRS 9.2 (BR-05, BR-07) |
+| `RESUME_LIMIT_REACHED` | 409 | 10 resumes, or 10 versions of one resume, already exist (BR-10) |
+| `FILE_TOO_LARGE` | 413 | Uploaded file is over 2 MB (BR-11) |
+| `UNSUPPORTED_FILE_TYPE` | 415 | Uploaded file is not a PDF (BR-11) |
 | `INTERNAL_ERROR` | 500 | Anything unexpected |
 
 ### 2.6 Pagination
@@ -209,10 +223,19 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
   "status": "INTERVIEW",
   "allowedNextStatuses": ["OFFER_RECEIVED", "NOT_SELECTED", "WITHDRAWN"],
   "notes": "Referred by a college senior.",
+  "resume": {
+    "resumeId": 2,
+    "resumeName": "Tech Resume",
+    "versionId": 7,
+    "versionNumber": 3,
+    "originalFilename": "Sanika_Bhatkar_Tech_v3.pdf"
+  },
   "createdAt": "2026-10-28T09:00:00Z",
   "updatedAt": "2026-11-04T10:15:00Z"
 }
 ```
+
+`resume` is the linked resume version, or `null` (none chosen yet, or it was deleted - BR-14).
 
 `allowedNextStatuses` comes from the transition table in SRS 9.2. The Change Status dialog shows only these options (UC-04). For terminal statuses it is an empty array, and the frontend hides the Change Status button.
 
@@ -251,8 +274,9 @@ Provided by Spring Boot Actuator. Used by Docker and the hosting platform to che
 
 **Response `200 OK`**
 ```json
-{ "status": "UP" }
+{ "groups": ["liveness", "readiness"], "status": "UP" }
 ```
+`groups` lists the liveness and readiness probes Spring Boot adds automatically. Clients only need `status`.
 
 ---
 
@@ -443,7 +467,8 @@ Creates an application and its first history entry in one transaction (UC-03, FR
   "employmentType": "FULL_TIME",
   "applicationDate": "2026-10-28",
   "status": "APPLIED",
-  "notes": "Referred by a college senior."
+  "notes": "Referred by a college senior.",
+  "resumeVersionId": 7
 }
 ```
 
@@ -458,6 +483,7 @@ Creates an application and its first history entry in one transaction (UC-03, FR
 | `applicationDate` | Required unless `status` is `SAVED` (BR-03). Can't be in the future (BR-04). |
 | `status` | Optional, defaults to `APPLIED`. Any status is allowed, so users can log applications that are already in progress or finished. |
 | `notes` | Optional, max 5,000 characters |
+| `resumeVersionId` | Required unless `status` is `SAVED` (BR-12). Must be one of the user's resume versions. |
 
 **Duplicate check (BR-06):** if `allowDuplicate` is `false` and the user has another application in a non-terminal status with the same company name and job title (trimmed, case-insensitive), the request returns `409 POSSIBLE_DUPLICATE` and nothing is saved. The frontend shows a warning. If the user clicks "Save anyway", it sends the same request again with `?allowDuplicate=true`.
 
@@ -469,7 +495,7 @@ The history entry created with the application has `fromStatus: null` and `toSta
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | Field rules, BR-03 or BR-04 broken |
+| 400 | `VALIDATION_FAILED` | Field rules, BR-03, BR-04 or BR-12 broken (a missing, unknown or another user's `resumeVersionId` is reported on that field) |
 | 400 | `MALFORMED_REQUEST` | Invalid enum value or date format |
 | 409 | `POSSIBLE_DUPLICATE` | Message: "You already have an active application for Java Developer at Acme Corp." |
 
@@ -491,6 +517,7 @@ This is a full replacement: optional fields left out of the request are set to `
 
 **Rules**
 - `applicationDate` is still required unless the current status is `SAVED` (BR-03), and can't be in the future (BR-04).
+- `resumeVersionId` is required unless the current status is `SAVED` (BR-12). An application whose version was deleted (BR-14) must get a new one when edited.
 - No duplicate check on edit. BR-06 applies only to creation.
 
 **Response `200 OK`**: updated `ApplicationDetail`
@@ -499,7 +526,7 @@ This is a full replacement: optional fields left out of the request are set to `
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | Field rules, BR-03 or BR-04 broken |
+| 400 | `VALIDATION_FAILED` | Field rules, BR-03, BR-04 or BR-12 broken |
 | 404 | `NOT_FOUND` | Doesn't exist or isn't the user's |
 
 ### 7.5 `DELETE /api/applications/{id}`
@@ -519,7 +546,8 @@ Changes the status and records a history entry in one transaction (UC-04, NFR-09
 {
   "status": "INTERVIEW",
   "note": "HR call scheduled for round 1.",
-  "applicationDate": null
+  "applicationDate": null,
+  "resumeVersionId": null
 }
 ```
 
@@ -528,6 +556,7 @@ Changes the status and records a history entry in one transaction (UC-04, NFR-09
 | `status` | Required. Must be allowed from the current status (SRS 9.2). |
 | `note` | Optional, max 500 characters. Saved on the history entry. |
 | `applicationDate` | Optional. Used only when moving `SAVED` → `APPLIED`. If it's left out and the application has no date, the backend sets it to today (BR-03). Can't be in the future. Ignored for every other transition. |
+| `resumeVersionId` | Required when moving `SAVED` → `APPLIED` and the application has no resume version (FR-RES-11, BR-12). Ignored otherwise. |
 
 **Response `200 OK`**: updated `ApplicationDetail`, with the new `status` and `allowedNextStatuses`
 
@@ -535,7 +564,7 @@ Changes the status and records a history entry in one transaction (UC-04, NFR-09
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | Missing status, note too long, future date |
+| 400 | `VALIDATION_FAILED` | Missing status, note too long, future date, missing or invalid `resumeVersionId` |
 | 404 | `NOT_FOUND` | Doesn't exist or isn't the user's |
 | 409 | `INVALID_STATUS_TRANSITION` | Not allowed by SRS 9.2, including changing a terminal status (BR-07) or "changing" to the same status. Message: "Cannot change status from Applied to Hired." |
 
@@ -603,7 +632,72 @@ The counts come from a single `GROUP BY status` query on the `idx_app_user_statu
 
 ---
 
-## 9. Security and CORS Configuration
+## 9. Resumes
+
+### 9.1 `ResumeResponse`
+
+```json
+{
+  "id": 2,
+  "name": "Tech Resume",
+  "createdAt": "2026-10-02T08:00:00Z",
+  "versions": [
+    {
+      "id": 7,
+      "versionNumber": 3,
+      "originalFilename": "Sanika_Bhatkar_Tech_v3.pdf",
+      "sizeBytes": 184320,
+      "uploadedAt": "2026-12-01T09:30:00Z",
+      "applicationCount": 2
+    }
+  ]
+}
+```
+
+`versions` is newest first. `applicationCount` is how many of the user's applications use that version.
+
+### 9.2 `GET /api/resumes`
+
+Array of `ResumeResponse`, most recently updated first (at most 10 resumes × 10 versions, so no pagination).
+
+### 9.3 `POST /api/resumes`
+
+`multipart/form-data`: `name` (1–100 characters) and `file` (PDF, at most 2 MB). Creates the resume with version 1.
+
+**Response `201 Created`**: `ResumeResponse`.
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Missing name or file, or name too long |
+| 409 | `RESUME_LIMIT_REACHED` | Message: "You can keep up to 10 resumes. Delete one to add another." |
+| 413 | `FILE_TOO_LARGE` | Message: "The file is larger than 2 MB." |
+| 415 | `UNSUPPORTED_FILE_TYPE` | Message: "Only PDF files are accepted." |
+
+### 9.4 `POST /api/resumes/{id}/versions`
+
+`multipart/form-data`: `file`. Adds the next version number (BR-13).
+
+**Response `201 Created`**: the updated `ResumeResponse`.
+
+**Errors:** as 9.3 (the limit message is "This resume already has 10 versions. Delete an old one to add another."), plus `404 NOT_FOUND`.
+
+### 9.5 `GET /api/resumes/{id}/versions/{versionId}/file`
+
+The PDF bytes, with `Content-Type: application/pdf` and `Content-Disposition: inline; filename="<originalFilename>"`. The frontend loads it with the user's token and shows it in a preview frame, opens it in a new tab, or saves it. `404 NOT_FOUND` if it isn't the user's.
+
+### 9.6 `PUT /api/resumes/{id}`
+
+Request: `{ "name": "Software Resume" }` (1–100 characters). Response `200 OK`: `ResumeResponse`. Errors: `400 VALIDATION_FAILED`, `404 NOT_FOUND`.
+
+### 9.7 `DELETE /api/resumes/{id}/versions/{versionId}` and `DELETE /api/resumes/{id}`
+
+Response `204 No Content`. Deleting the only version deletes the resume. Applications that used a deleted version get `resume: null` (BR-14). `404 NOT_FOUND` if it isn't the user's.
+
+---
+
+## 10. Security and CORS Configuration
 
 | Item | Setting |
 |---|---|
@@ -619,7 +713,7 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 
 ---
 
-## 10. Design Decisions
+## 11. Design Decisions
 
 | # | Decision | Reason |
 |---|---|---|
@@ -635,7 +729,7 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 
 ---
 
-## 11. Resolved Questions
+## 12. Resolved Questions
 
 | # | Question | Decision |
 |---|---|---|
@@ -651,3 +745,5 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 |---|---|---|---|
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial draft |
 | 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Resolved open questions: app time zone, offers count, error fields |
+| 1.1 | 19 Nov 2026 | Sanika Bhatkar | Added `405 METHOD_NOT_ALLOWED`; health response shows probe groups |
+| 1.2 | 1 Dec 2026 | Sanika Bhatkar | Resume and version endpoints (section 9), `resumeVersionId` on applications and status changes, error codes `RESUME_LIMIT_REACHED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` |

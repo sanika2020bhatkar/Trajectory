@@ -2,13 +2,15 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". Planning and design are complete. Development starts now.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 (backend + frontend) is complete and deployed. Now building v1.1.
 
 ## How to work with Sanika
 
-- She is new to Spring Boot backends (she has built a basic notes app and a library management system). Explain each step: what we are building, why, and how to run and verify it. Keep explanations plain and concise.
-- Build in small steps. Each step must leave the app in a state that runs and can be tested in Postman before moving on.
-- For changes to existing files, show find-and-replace edits, not full-file rewrites, unless a rewrite is genuinely needed.
+- She is new to Spring Boot and React. Explain each step: what we are building, why, and how to run and verify it. Keep explanations plain and concise, with analogies and examples.
+- Build in small steps. Each step must leave the app in a state that runs and can be tested (Postman for the backend, the browser for the frontend) before moving on.
+- She prefers full-file replacements, or very clear click-by-click instructions, over find-and-replace edits.
+- She applies the code on her laptop herself, then commits and pushes, then asks Claude to check GitHub. Claude verifies by comparing GitHub with the tested version.
+- She pastes documentation changes herself (she doesn't want doc PRs pulled to her laptop). Prefer giving whole updated files built from the latest version on GitHub.
 - Ask before adding dependencies, tools or features that are not in the design docs.
 - Don't commit or push unless she asks.
 
@@ -18,7 +20,7 @@ All in `documentation/`. Read the relevant one before building a feature, and fo
 
 | File | Covers |
 |---|---|
-| `documentation/SRS.md` | Requirements (FR-*, NFR-*), business rules (BR-*), status model and transitions (section 9), acceptance criteria |
+| `documentation/SRS.md` | Requirements (FR-*, NFR-*), business rules (BR-*), status model and transitions (section 9), acceptance criteria, roadmap (4.2) |
 | `documentation/database-design.md` | Tables, columns, indexes, Flyway migration plan |
 | `documentation/api-design.md` | Every endpoint, request/response shapes, error codes |
 | `documentation/architecture.md` | Layers, package structure, request flows, config variables |
@@ -29,70 +31,87 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 
 - Windows, PowerShell
 - Java 25 (Temurin, LTS); `JAVA_HOME` points to it
+- Node.js 24
 - MySQL Server 9.1 installed on Windows (service `MySQL91`), MySQL Workbench
 - Database `trajectory` with app user `trajectory`@`localhost` (password kept outside the repo)
-- IntelliJ IDEA 2026.1.3 (has the Spring Boot project generator), Postman, Git
-- No Docker yet. It is installed in step 10.
-- The repo is cloned at `C:\Users\sanik\OneDrive\Documents\Sanika\Internships\Trajectory` (her choice). If Maven reports locked files, pausing OneDrive sync fixes it.
+- IntelliJ IDEA 2025.2.2, Postman, Git, Docker Desktop (WSL 2)
+- Two IntelliJ projects are open: `trajectory-project` and `trajectory-frontend`. Neither shows the repo root, so root files (`docker-compose.yml`, `README.md`, `CLAUDE.md`) are edited from the terminal (`notepad <file>`) or File → Open.
+- The repo is cloned at `C:\Users\sanik\OneDrive\Documents\Sanika\Internships\Trajectory` (her choice). If Maven or npm reports locked files, pausing OneDrive sync fixes it.
 
 ## Tech stack
 
-- Backend: Java 25, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA (Hibernate 7), Spring Security with its OAuth2 resource server JWT support (HS256), Bean Validation, Flyway, MySQL, BCrypt, springdoc-openapi 3.2.0, Actuator, JUnit 5 + Mockito + AssertJ, Maven wrapper (Maven 3.10.0), Docker
-- Frontend (later): React, TypeScript, Vite, Tailwind CSS, React Router, Axios, React Hook Form, Recharts
+- Backend: Java 25, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA (Hibernate 7), Spring Security with its OAuth2 resource server JWT support (HS256), Bean Validation, Flyway, MySQL, BCrypt, springdoc-openapi 3.2.0, Actuator, JUnit 5 + Mockito + AssertJ, Maven wrapper (Maven 3.10.0)
+- Frontend: React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8 (import from `react-router`), Axios, React Hook Form. The dashboard's status chart uses plain CSS bars; Recharts is not used.
+- DevOps: Docker (multi-stage builds), Docker Compose, Nginx (serves the frontend and forwards `/api`)
+- Hosting: Render (backend web service from `trajectory-project/Dockerfile`, frontend static site), TiDB Cloud Starter (MySQL-compatible database, AWS Singapore)
 
 ## Repository layout
 
 ```
-trajectory-project/     Spring Boot app (backend)
-trajectory-frontend/    React app (after the backend)
+trajectory-project/     Spring Boot backend (Dockerfile)
+trajectory-frontend/    React frontend (Dockerfile, nginx.conf)
 documentation/          Design docs and the Postman collection
+docker-compose.yml      MySQL + backend + frontend
+.env.example            Placeholders for the values Docker Compose needs
 ```
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run.
-- Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V3 have run locally, in Docker and on TiDB).
+- Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
 - Status transitions live in one class, `StatusTransitionPolicy`, which is unit tested for every row of SRS 9.2.
 - A status change and its history entry are saved in one `@Transactional` method.
 - "Today" comes from an injected `Clock` in `app.timezone` (default `Asia/Kolkata`). Timestamps are stored and returned in UTC.
 - Every error uses the standard JSON shape with a machine-readable `code` (api-design.md 2.4–2.5), built by one `GlobalExceptionHandler`.
-- Secrets come from environment variables. Never commit passwords or the JWT secret. Keep a `.env.example` with placeholders.
+- Secrets come from environment variables. Never commit passwords, the JWT secret or database credentials (local, Docker, TiDB or Render). Keep a `.env.example` with placeholders.
 - Enums are stored as VARCHAR with `@Enumerated(EnumType.STRING)`.
+- Frontend: the theme colours are tokens in `src/index.css` (cream, black, burnt orange; light and dark). Use the tokens, not raw colours. Every page must work at 360 px width.
 
-## Backend build plan
+## Build history
 
-| Step | Build | Done when |
-|---|---|---|
-| 1 | Create the project (Spring Initializr), connect to MySQL, Actuator health | App starts; `GET /actuator/health` returns `UP` |
-| 2 | Flyway migrations V1–V3 | Tables exist in MySQL and match database-design.md |
-| 3 | Entities and repositories | App starts with `ddl-auto=validate` |
-| 4 | Register and login with JWT, Spring Security config, CORS | Register, login, and a protected endpoint work in Postman |
-| 5 | Application CRUD, DTOs, validation, GlobalExceptionHandler | All CRUD endpoints match api-design.md |
-| 6 | Status changes and history | Valid and invalid transitions behave as specified |
-| 7 | Search, filter, sort, pagination | Query parameters work together |
-| 8 | Dashboard summary | Counts match the data |
-| 9 | Unit tests and Swagger UI | Tests pass; Swagger documents every endpoint |
-| 10 | Dockerfile and Docker Compose | `docker compose up` runs the backend with MySQL |
-
-Then the React frontend, then deployment.
+- Backend steps 1–10: done (project, migrations, entities, JWT auth, CRUD, status changes and history, search/filter/sort/pagination, dashboard, tests and Swagger, Docker).
+- Frontend steps F1–F10: done (setup and design tokens, routing and layout, login/register, applications list, add/edit form, details with status changes and history, dashboard, profile with theme, polish and landing page, Docker with Nginx).
+- Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-Backend steps 1–10 are complete, plus the profile endpoints (`PUT /api/users/me`, `PUT /api/users/me/password`). Every endpoint in `api-design.md` is built. 46 unit tests pass (`StatusTransitionPolicyTest`, `JobApplicationServiceTest`, `UserServiceTest`).
+v1.0 is complete and live. 46 backend unit tests pass.
 
-Next: the React frontend.
+Now building v1.1. The design is in the docs (SRS 6.6 and BR-10–14, database-design 3.5–3.8, api-design section 9).
 
-Notes from the backend build:
+| Step | Build | Status |
+|---|---|---|
+| R1 | v1.1 design in the four docs | Done |
+| R2 | Backend: file storage, resumes with versions (migrations V4, V5, endpoints, tests) | Next |
+| R3 | Backend: link a resume version to applications, "required except Saved", Saved → Applied asks for one (V6, tests) | |
+| R4 | Frontend: Resumes page (create, new version, preview, rename, delete) | |
+| R5 | Frontend: resume picker and upload in the Add/Edit form, side-by-side PDF preview | |
+| R6 | Frontend: resume on the details page, Change status dialog asks for a resume | |
+| R7 | Frontend: Security page (Change password moves off Profile) | |
+| R8 | Nginx upload limit, deploy, live check | |
+
+v1.1 decisions: resume files are stored in the database (Render has no permanent disk), in a generic `stored_files` table that v1.3 reuses. PDF only, max 2 MB, checked by content. Max 10 resumes and 10 versions each. Applications link to an exact version. Deleting a version never deletes applications.
+
+Roadmap after v1.1:
+- v1.2 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Needs approval for the Anthropic Java SDK dependency.
+- v1.3 My Details: quick details as label + value with copy buttons, certifications (ID, dates, expiry, PDF), projects, experience. Must not store government ID numbers or passwords for other sites.
+
+## Notes
+
 - Main class is `com.trajectory.TrajectoryProjectApplication`; group ID `com.trajectory`.
 - JWT: `JwtService` issues HS256 tokens; `JwtConfig` provides the `JwtEncoder` and `JwtDecoder`; Spring Security's resource server validates tokens. No hand-written filter. `JsonAuthenticationEntryPoint` returns the standard 401 JSON.
 - Errors: `ApiException` subclasses carry an `ErrorCode`; `GlobalExceptionHandler` builds `ErrorResponse`. `METHOD_NOT_ALLOWED` (405) was added beyond the original design.
 - Boot 4 / Hibernate 7 specifics: enum columns need `@JdbcTypeCode(SqlTypes.VARCHAR)` to validate against VARCHAR; Jackson 3 lives in `tools.jackson` (annotations still in `com.fasterxml.jackson.annotation`); starters are `spring-boot-starter-webmvc`, `spring-boot-starter-security-oauth2-resource-server`, per-feature `*-test` starters.
 - `TrajectoryProjectApplicationTests.contextLoads` needs a real MySQL and the env vars; run unit tests with `-Dtest=...` when those aren't set.
-- Local run: IntelliJ with env vars in the run configuration and the Windows `MySQL91` service started. Docker run: `docker compose up` from the repo root with a root `.env` (see `.env.example`); Docker MySQL is on host port 3307. Only one of the two can use port 8080 at a time.
+- Local run: IntelliJ with env vars in the run configuration and the Windows `MySQL91` service started (it doesn't always start after a reboot: "Connection refused" means start it in Services). Frontend: `npm run dev` in `trajectory-frontend` (port 5173).
+- Docker run: `docker compose up --build` from the repo root with a root `.env`; Docker Desktop must be running. App on http://localhost:5173 (Nginx), API on 8080, Docker MySQL on host port 3307. Local and Docker both use 8080 and 5173, so run one or the other. Each setup has its own database and accounts.
+- Nginx forwards `/api` with `proxy_set_header Host $http_host` (keeps the port, so Spring treats requests as same-origin). The frontend Docker build sets `VITE_API_BASE_URL=/api`.
+- `package-lock.json` must list all platforms. If it is regenerated, delete `node_modules` and `package-lock.json` first, then `npm install`, or the Linux Docker build fails.
+- Deployment settings (values live only on Render): backend env vars `DB_URL` (`jdbc:mysql://<TiDB host>:4000/trajectory?sslMode=VERIFY_IDENTITY`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (separate from local), `JWT_EXPIRATION_MINUTES`, `APP_TIMEZONE`, `CORS_ALLOWED_ORIGIN` (the static site's exact URL, no trailing slash), `PORT=8080`; health check `/actuator/health`. Static site: root `trajectory-frontend`, build `npm ci && npm run build`, publish `dist`, env `VITE_API_BASE_URL` (the backend's exact URL + `/api`; it is baked in at build time, so changing it needs a rebuild) and `NODE_VERSION=24`; rewrite rule `/*` → `/index.html`. Render may add letters to service names (the backend is `trajectory-api-xs0n`), so always copy URLs from the dashboard.
+- The free Render backend sleeps after 15 minutes idle; the first request then takes about a minute.
 - PowerShell: wrap secret values in single quotes (`$` inside double quotes is a variable). Avoid `$` in `.env` values too (Docker Compose treats it the same way).
 - `JAVA_HOME` must point to the Java 25 JDK (it once pointed to Java 17 and broke the Maven build).
-- IntelliJ in use is 2025.2.2. Its Maven sync failed with "Unable to create injector" (Guice) on the Maven 3.10.0 wrapper; reopening the project from `pom.xml` fixed it. If it returns, set Maven home to Bundled or pin the wrapper to Maven 3.9.16.
-- Docker Desktop runs on WSL 2 (Virtual Machine Platform had to be enabled).
-- The repo lives in OneDrive. OneDrive once corrupted `.git` and locks `target/`; moving the repo outside OneDrive would avoid this.
+- IntelliJ's Maven sync once failed with "Unable to create injector" (Guice) on the Maven 3.10.0 wrapper; reopening the project from `pom.xml` fixed it. If it returns, set Maven home to Bundled or pin the wrapper to Maven 3.9.16.
+- The repo lives in OneDrive. OneDrive once corrupted `.git`, locks `target/` and `node_modules`, and once caused old copies of docs to be committed (commit a638ed5 reverted api-design.md and architecture.md); moving the repo outside OneDrive would avoid this.
