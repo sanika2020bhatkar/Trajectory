@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { createApplication, getApplication, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
+import { listResumes } from '../api/resumes'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import Field, { inputClass } from '../components/Field'
 import PageHeader from '../components/PageHeader'
+import PdfPreview from '../components/PdfPreview'
+import ResumePicker from '../components/ResumePicker'
 import Select from '../components/Select'
 import StatusBadge from '../components/StatusBadge'
 import type {
@@ -16,6 +19,7 @@ import type {
     ApplicationStatus,
     EmploymentType,
     JobSource,
+    Resume,
     WorkMode,
 } from '../types/api'
 import {
@@ -40,6 +44,7 @@ type FormValues = {
     applicationDate: string
     jobDescription: string
     notes: string
+    resumeVersionId: number | null
 }
 
 const EMPTY_FORM: FormValues = {
@@ -54,6 +59,7 @@ const EMPTY_FORM: FormValues = {
     applicationDate: todayIso(),
     jobDescription: '',
     notes: '',
+    resumeVersionId: null,
 }
 
 function toFormValues(application: ApplicationDetail): FormValues {
@@ -69,6 +75,7 @@ function toFormValues(application: ApplicationDetail): FormValues {
         applicationDate: application.applicationDate ?? '',
         jobDescription: application.jobDescription ?? '',
         notes: application.notes ?? '',
+        resumeVersionId: application.resume?.versionId ?? null,
     }
 }
 
@@ -86,6 +93,7 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
         applicationDate: values.applicationDate || null,
         notes: text(values.notes),
         jobDescription: text(values.jobDescription),
+        resumeVersionId: values.resumeVersionId,
         ...(includeStatus ? { status: values.status } : {}),
     }
 }
@@ -109,6 +117,9 @@ function ApplicationForm() {
     const [formError, setFormError] = useState<string | null>(null)
     const [duplicate, setDuplicate] = useState<{ message: string; request: ApplicationRequest } | null>(null)
     const [savingAnyway, setSavingAnyway] = useState(false)
+    const [resumes, setResumes] = useState<Resume[] | null>(null)
+    const [resumesError, setResumesError] = useState<string | null>(null)
+    const [showMobilePreview, setShowMobilePreview] = useState(false)
 
     const {
         register,
@@ -116,8 +127,20 @@ function ApplicationForm() {
         reset,
         setError,
         getValues,
+        control,
         formState: { errors, isSubmitting },
     } = useForm<FormValues>({ defaultValues: EMPTY_FORM, mode: 'onTouched' })
+
+    // The user's resumes, for the "Resume sent" picker.
+    useEffect(() => {
+        listResumes()
+            .then(setResumes)
+            .catch((error) => setResumesError(toErrorResponse(error).message))
+    }, [])
+
+    // Re-render when these change: the preview follows the chosen version, and "required" follows the status.
+    const chosenVersionId = useWatch({ control, name: 'resumeVersionId' })
+    const chosenStatus = useWatch({ control, name: 'status' })
 
     // Editing: load the application and fill the form with it.
     useEffect(() => {
@@ -130,8 +153,25 @@ function ApplicationForm() {
             .catch((error) => setLoadError(toErrorResponse(error).message))
     }, [id, reset])
 
-    // When editing, the status can't change here, so the date rule uses the saved status.
+    // When editing, the status can't change here, so the date and resume rules use the saved status.
     const statusForDateRule = () => (isEdit ? original?.status : getValues('status'))
+    const resumeRequired = (isEdit ? original?.status : chosenStatus) !== 'SAVED'
+
+    // An upload from the picker: add it to the list (or replace the resume it belongs to).
+    const addUploadedResume = (resume: Resume) =>
+        setResumes((current) => [resume, ...(current ?? []).filter((r) => r.id !== resume.id)])
+
+    const chosenResume = resumes?.find((r) => r.versions.some((v) => v.id === chosenVersionId))
+    const chosenVersion = chosenResume?.versions.find((v) => v.id === chosenVersionId)
+    const preview = chosenResume && chosenVersion && (
+        <PdfPreview
+            resumeId={chosenResume.id}
+            versionId={chosenVersion.id}
+            filename={chosenVersion.originalFilename}
+            title={`${chosenResume.name} · v${chosenVersion.versionNumber}`}
+        />
+    )
+    const resumeWasDeleted = isEdit && original !== null && original.status !== 'SAVED' && original.resume === null
 
     const goToApplication = (saved: ApplicationDetail) => navigate(`/applications/${saved.id}`)
 
@@ -200,7 +240,8 @@ function ApplicationForm() {
                 {isEdit ? 'Update the details. The status is changed from the application page.' : 'Only company and job title are required. You can fill in the rest later.'}
             </PageHeader>
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-w-0 flex-col gap-6">
                 {formError && (
                     <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
                         {formError}
@@ -311,7 +352,7 @@ function ApplicationForm() {
                             </div>
                         ) : (
                             <Field label="Status">
-                                <Select {...register('status', { deps: ['applicationDate'] })}>
+                                <Select {...register('status', { deps: ['applicationDate', 'resumeVersionId'] })}>
                                     {STATUSES.map((status) => (
                                         <option key={status} value={status}>
                                             {STATUS_LABELS[status]}
@@ -353,6 +394,62 @@ function ApplicationForm() {
                     </Field>
                 </Section>
 
+                <Section title="Resume sent">
+                    <p className="-mt-2 text-muted">
+                        {resumeRequired
+                            ? 'Which resume did you send? Applications keep this exact version, even after you upload newer ones.'
+                            : 'Optional for saved jobs. You can choose it when you apply.'}
+                    </p>
+                    {resumeWasDeleted && (
+                        <p className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                            The resume version used for this application was deleted. Choose the one you sent.
+                        </p>
+                    )}
+                    {resumesError ? (
+                        <p className="font-medium text-accent-text">{resumesError}</p>
+                    ) : !resumes ? (
+                        <p className="text-muted">Loading your resumes…</p>
+                    ) : (
+                        <Controller
+                            name="resumeVersionId"
+                            control={control}
+                            rules={{
+                                validate: (value) =>
+                                    value !== null ||
+                                    (isEdit ? original?.status : getValues('status')) === 'SAVED' ||
+                                    'Choose the resume version you sent for this application.',
+                            }}
+                            render={({ field }) => (
+                                <ResumePicker
+                                    resumes={resumes}
+                                    versionId={field.value}
+                                    onChange={(versionId) => {
+                                        field.onChange(versionId)
+                                        field.onBlur()
+                                    }}
+                                    onUploaded={addUploadedResume}
+                                    required={resumeRequired}
+                                    error={errors.resumeVersionId?.message}
+                                />
+                            )}
+                        />
+                    )}
+                    {/* Phones and narrow windows: the preview can't sit beside the form, so it opens here. */}
+                    {preview && (
+                        <div className="flex flex-col gap-4 lg:hidden">
+                            <button
+                                type="button"
+                                onClick={() => setShowMobilePreview((open) => !open)}
+                                aria-expanded={showMobilePreview}
+                                className="inline-flex h-11 items-center self-start rounded-full border border-line-strong px-5 font-medium"
+                            >
+                                {showMobilePreview ? 'Hide preview' : 'Show preview'}
+                            </button>
+                            {showMobilePreview && preview}
+                        </div>
+                    )}
+                </Section>
+
                 <div className="flex flex-wrap items-center gap-3">
                     <button
                         type="submit"
@@ -369,6 +466,17 @@ function ApplicationForm() {
                     </Link>
                 </div>
             </form>
+
+                {/* Wide screens: the chosen resume stays in view beside the form (FR-RES-09). */}
+                <aside className="hidden rounded-card bg-surface p-6 lg:sticky lg:top-6 lg:block" aria-label="Resume preview">
+                    {preview ?? (
+                        <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center text-muted">
+                            <p className="font-display text-xl font-bold text-ink">Resume preview</p>
+                            <p>Choose the resume you sent, and it appears here so you can check it's the right one.</p>
+                        </div>
+                    )}
+                </aside>
+            </div>
 
             <ConfirmDialog
                 open={duplicate !== null}

@@ -83,8 +83,18 @@ export type ApplicationDetail = {
     status: ApplicationStatus
     allowedNextStatuses: ApplicationStatus[]
     notes: string | null
+    resume: ResumeLink | null // null: none chosen yet, or it was deleted
     createdAt: string
     updatedAt: string
+}
+
+// Which resume version was sent for an application, e.g. "Tech Resume v3" (api-design.md 3.3).
+export type ResumeLink = {
+    resumeId: number
+    resumeName: string
+    versionId: number
+    versionNumber: number
+    originalFilename: string
 }
 
 // What the add and edit forms send. Edit ignores status (api-design.md 7.4).
@@ -100,6 +110,7 @@ export type ApplicationRequest = {
     applicationDate: string | null
     status?: ApplicationStatus
     notes: string | null
+    resumeVersionId: number | null // required unless the status is Saved (BR-12)
 }
 
 export type HistoryEntry = {
