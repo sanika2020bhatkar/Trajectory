@@ -88,6 +88,7 @@ erDiagram
     bigint id PK
     bigint user_id FK
     varchar name
+    int last_version_number
     timestamp created_at
     timestamp updated_at
   }
@@ -197,6 +198,7 @@ Index: `idx_file_user (user_id)`.
 | `id` | BIGINT | No | Auto-increment | PK | |
 | `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
 | `name` | VARCHAR(100) | No | | | e.g. "Tech Resume" |
+| `last_version_number` | INT | No | 0 | | Highest version number ever given out. Only goes up, so a deleted version's number is never reused (BR-13). |
 | `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
 | `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
 
@@ -284,3 +286,4 @@ Each item below will be a new migration.
 |---|---|---|---|
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial version |
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | Stored files, resumes and versions (3.5–3.8), `job_applications.resume_version_id`, migrations V4–V6, decisions 9–13 |
+| 1.1.1 | 7 Dec 2026 | Sanika Bhatkar | `resumes.last_version_number`, so version numbers are never reused (BR-13) |
