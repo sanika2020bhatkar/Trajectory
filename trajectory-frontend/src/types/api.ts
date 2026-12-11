@@ -125,6 +125,7 @@ export type ChangeStatusRequest = {
     status: ApplicationStatus
     note: string | null
     applicationDate: string | null
+    resumeVersionId?: number | null // used only for Saved -> Applied (FR-RES-11)
 }
 
 export type DashboardSummary = {

@@ -7,6 +7,7 @@ import ChangeStatusDialog from '../components/ChangeStatusDialog'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import HistoryTimeline from '../components/HistoryTimeline'
+import PdfPreview from '../components/PdfPreview'
 import StatusBadge from '../components/StatusBadge'
 import type { ApplicationDetail, ErrorResponse, HistoryEntry } from '../types/api'
 import {
@@ -186,6 +187,33 @@ function ApplicationDetails() {
                                 }
                             />
                         </dl>
+                    </Card>
+
+                    <Card title="Resume sent">
+                        {application.resume ? (
+                            <PdfPreview
+                                resumeId={application.resume.resumeId}
+                                versionId={application.resume.versionId}
+                                filename={application.resume.originalFilename}
+                                title={`${application.resume.resumeName} · v${application.resume.versionNumber}`}
+                            />
+                        ) : application.status === 'SAVED' ? (
+                            <p className="text-muted">
+                                No resume yet. You'll choose the one you send when you move this to Applied.
+                            </p>
+                        ) : (
+                            <div className="flex flex-col items-start gap-3">
+                                <p className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                                    The resume version used for this application was deleted.
+                                </p>
+                                <Link
+                                    to={`/applications/${application.id}/edit`}
+                                    className="font-semibold text-accent-text hover:underline"
+                                >
+                                    Choose the one you sent →
+                                </Link>
+                            </div>
+                        )}
                     </Card>
 
                     <Card title="Notes">

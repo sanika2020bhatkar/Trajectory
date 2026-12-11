@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeStatus } from '../api/applications'
 import { toErrorResponse } from '../api/client'
-import type { ApplicationDetail, ApplicationStatus } from '../types/api'
+import { listResumes } from '../api/resumes'
+import type { ApplicationDetail, ApplicationStatus, Resume } from '../types/api'
 import { STATUS_LABELS, todayIso } from '../utils/labels'
 import { inputClass } from './Field'
+import ResumePicker from './ResumePicker'
 
 type ChangeStatusDialogProps = {
     application: ApplicationDetail
@@ -20,9 +22,21 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
     const [date, setDate] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [saving, setSaving] = useState(false)
+    const [versionId, setVersionId] = useState<number | null>(null)
+    const [resumes, setResumes] = useState<Resume[] | null>(null)
+    const [resumeError, setResumeError] = useState<string | null>(null)
 
-    // Saved -> Applied is the one move that needs a date (BR-03).
+    // Saved -> Applied is the one move that needs a date (BR-03) and a resume version (FR-RES-11).
     const needsDate = application.status === 'SAVED' && status === 'APPLIED'
+    const needsResume = needsDate
+
+    // Load the user's resumes the first time they're needed.
+    useEffect(() => {
+        if (!needsResume || resumes !== null) return
+        listResumes()
+            .then(setResumes)
+            .catch((err) => setError(toErrorResponse(err).message))
+    }, [needsResume, resumes])
 
     useEffect(() => {
         const dialog = dialogRef.current
@@ -31,11 +45,13 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
             setStatus('')
             setNote('')
             setDate(application.applicationDate ?? todayIso())
+            setVersionId(application.resume?.versionId ?? null) // a resume chosen while it was Saved
             setError(null)
+            setResumeError(null)
             dialog.showModal()
         }
         if (!open && dialog.open) dialog.close()
-    }, [open, application.applicationDate])
+    }, [open, application.applicationDate, application.resume])
 
     const save = async () => {
         if (!status) {
@@ -46,6 +62,10 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
             setError("Application date can't be in the future.")
             return
         }
+        if (needsResume && versionId === null) {
+            setResumeError('Choose the resume version you sent for this application.')
+            return
+        }
         setSaving(true)
         setError(null)
         try {
@@ -53,10 +73,14 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                 status,
                 note: note.trim() || null,
                 applicationDate: needsDate ? date || null : null,
+                resumeVersionId: needsResume ? versionId : null,
             })
             onChanged(updated)
         } catch (err) {
-            setError(toErrorResponse(err).message)
+            const apiError = toErrorResponse(err)
+            const resumeProblem = apiError.fieldErrors.find((e) => e.field === 'resumeVersionId')
+            if (resumeProblem) setResumeError(resumeProblem.message)
+            else setError(apiError.message)
         } finally {
             setSaving(false)
         }
@@ -69,7 +93,7 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                 event.preventDefault()
                 onClose()
             }}
-            className="m-auto w-[min(92vw,32rem)] rounded-card bg-surface p-0 text-ink backdrop:bg-black/50"
+            className={`m-auto max-h-[92vh] overflow-y-auto rounded-card bg-surface p-0 text-ink backdrop:bg-black/50 ${needsResume ? 'w-[min(92vw,38rem)]' : 'w-[min(92vw,32rem)]'}`}
         >
             <div className="flex flex-col gap-5 p-7">
                 <div className="flex flex-col gap-1">
@@ -115,6 +139,32 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                             className={inputClass}
                         />
                     </label>
+                )}
+
+                {needsResume && (
+                    <div className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sm font-medium">Resume sent *</span>
+                            <span className="text-sm text-muted">The exact version is kept with this application.</span>
+                        </div>
+                        {resumes === null ? (
+                            <p className="text-muted">Loading your resumes…</p>
+                        ) : (
+                            <ResumePicker
+                                resumes={resumes}
+                                versionId={versionId}
+                                onChange={(id) => {
+                                    setVersionId(id)
+                                    setResumeError(null)
+                                }}
+                                onUploaded={(resume) =>
+                                    setResumes((current) => [resume, ...(current ?? []).filter((r) => r.id !== resume.id)])
+                                }
+                                required
+                                error={resumeError ?? undefined}
+                            />
+                        )}
+                    </div>
                 )}
 
                 <label className="flex flex-col gap-2 text-sm font-medium">
