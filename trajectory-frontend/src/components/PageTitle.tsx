@@ -11,6 +11,7 @@ const TITLES: { path: string; title: string }[] = [
     { path: '/applications/new', title: 'Add application · Trajectory' },
     { path: '/applications/:id/edit', title: 'Edit application · Trajectory' },
     { path: '/applications/:id', title: 'Application details · Trajectory' },
+    { path: '/resumes', title: 'Resumes · Trajectory' },
     { path: '/profile', title: 'Profile · Trajectory' },
 ]
 

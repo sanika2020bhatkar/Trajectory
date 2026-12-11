@@ -72,3 +72,24 @@ export function formatDateTime(isoTimestamp: string): string {
         minute: '2-digit',
     })
 }
+// 184320 -> "180 KB", 1887436 -> "1.8 MB"
+export function formatBytes(bytes: number): string {
+    if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// "2026-12-01T09:30:00Z" -> "1 Dec 2026" in the viewer's own time zone.
+export function formatShortDate(isoTimestamp: string): string {
+    return new Date(isoTimestamp).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    })
+}
+
+// 1 -> "1 application", 3 -> "3 applications"
+export function plural(count: number, word: string): string {
+    return `${count} ${word}${count === 1 ? '' : 's'}`
+}

@@ -137,3 +137,18 @@ export type ChangePasswordRequest = {
     newPassword: string
     confirmNewPassword: string
 }
+export type ResumeVersion = {
+    id: number
+    versionNumber: number
+    originalFilename: string
+    sizeBytes: number
+    uploadedAt: string
+    applicationCount: number
+}
+
+export type Resume = {
+    id: number
+    name: string
+    createdAt: string
+    versions: ResumeVersion[] // newest first
+}

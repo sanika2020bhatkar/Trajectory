@@ -11,6 +11,7 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
 import Register from './pages/Register'
+import Resumes from './pages/Resumes'
 
 function App() {
     return (
@@ -30,6 +31,7 @@ function App() {
                         <Route path="/applications/new" element={<ApplicationForm />} />
                         <Route path="/applications/:id" element={<ApplicationDetails />} />
                         <Route path="/applications/:id/edit" element={<ApplicationForm />} />
+                        <Route path="/resumes" element={<Resumes />} />
                         <Route path="/profile" element={<Profile />} />
                     </Route>
                 </Route>
