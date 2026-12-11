@@ -12,6 +12,7 @@ import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
 import Register from './pages/Register'
 import Resumes from './pages/Resumes'
+import Security from './pages/Security'
 
 function App() {
     return (
@@ -33,6 +34,7 @@ function App() {
                         <Route path="/applications/:id/edit" element={<ApplicationForm />} />
                         <Route path="/resumes" element={<Resumes />} />
                         <Route path="/profile" element={<Profile />} />
+                        <Route path="/security" element={<Security />} />
                     </Route>
                 </Route>
 

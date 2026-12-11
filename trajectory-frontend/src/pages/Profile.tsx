@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import { toErrorResponse } from '../api/client'
-import { changePassword, updateProfile } from '../api/users'
+import { updateProfile } from '../api/users'
 import { useAuth } from '../auth/AuthContext'
 import Field, { inputClass } from '../components/Field'
 import PageHeader from '../components/PageHeader'
-import PasswordInput from '../components/PasswordInput'
+import { Card, FormError, Notice, saveButtonClass } from '../components/SettingsCard'
 import { useTheme } from '../theme/ThemeContext'
 import type { Theme } from '../theme/ThemeContext'
-import type { ChangePasswordRequest } from '../types/api'
 
 function Profile() {
     const { user } = useAuth()
@@ -24,42 +23,11 @@ function Profile() {
                     <DetailsCard />
                     <AppearanceCard />
                 </div>
-                <PasswordCard />
+                <SecurityLinkCard />
             </div>
         </div>
     )
 }
-
-function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-    return (
-        <section className="flex flex-col gap-6 rounded-card bg-surface p-6 sm:p-8">
-            <div className="flex flex-col gap-1">
-                <h2 className="font-display text-2xl font-bold">{title}</h2>
-                <p className="text-muted">{description}</p>
-            </div>
-            {children}
-        </section>
-    )
-}
-
-// A short "Saved" message that sits next to a button.
-function Notice({ children }: { children: ReactNode }) {
-    return (
-        <span role="status" className="text-sm font-medium text-ink">
-            ✓ {children}
-        </span>
-    )
-}
-
-function FormError({ message }: { message: string }) {
-    return (
-        <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
-            {message}
-        </p>
-    )
-}
-
-const saveButtonClass = 'h-12 rounded-full bg-button px-6 font-semibold text-on-button disabled:opacity-60'
 
 /* ---------- Your details: edit the full name ---------- */
 
@@ -127,123 +95,18 @@ function DetailsCard() {
     )
 }
 
-/* ---------- Change password ---------- */
+/* ---------- Security: kept on its own page ---------- */
 
-// The backend names its two cross-field checks after methods; show them under the right box.
-const serverFieldToFormField: Record<string, keyof ChangePasswordRequest> = {
-    currentPassword: 'currentPassword',
-    newPassword: 'newPassword',
-    confirmNewPassword: 'confirmNewPassword',
-    newPasswordsMatch: 'confirmNewPassword',
-    newPasswordDifferent: 'newPassword',
-}
-
-function PasswordCard() {
-    const [saved, setSaved] = useState(false)
-    const [formError, setFormError] = useState<string | null>(null)
-
-    const {
-        register,
-        handleSubmit,
-        setError,
-        getValues,
-        getFieldState,
-        trigger,
-        control,
-        reset,
-        formState: { errors, isSubmitting },
-    } = useForm<ChangePasswordRequest>({ mode: 'onTouched' })
-
-    // useWatch re-renders on every keystroke, so the tick appears while typing.
-    const newPassword = useWatch({ control, name: 'newPassword' })
-    const confirmNewPassword = useWatch({ control, name: 'confirmNewPassword' })
-    const passwordsMatch = Boolean(newPassword) && newPassword === confirmNewPassword
-
-    const onSubmit = async (data: ChangePasswordRequest) => {
-        setSaved(false)
-        setFormError(null)
-        try {
-            await changePassword(data)
-            reset({ currentPassword: '', newPassword: '', confirmNewPassword: '' })
-            setSaved(true)
-        } catch (error) {
-            const apiError = toErrorResponse(error)
-            if (apiError.code === 'INVALID_CURRENT_PASSWORD') {
-                setError('currentPassword', { message: apiError.message })
-            } else if (apiError.code === 'VALIDATION_FAILED') {
-                for (const fieldError of apiError.fieldErrors) {
-                    const field = serverFieldToFormField[fieldError.field]
-                    if (field) setError(field, { message: fieldError.message })
-                }
-            } else {
-                setFormError(apiError.message)
-            }
-        }
-    }
-
+// Changing the password lives on the Security page, one deliberate step away from everyday settings.
+function SecurityLinkCard() {
     return (
-        <Card title="Change password" description="You'll stay logged in on this device after changing it.">
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-                {formError && <FormError message={formError} />}
-
-                <Field label="Current password" error={errors.currentPassword?.message}>
-                    <PasswordInput
-                        autoComplete="current-password"
-                        aria-invalid={errors.currentPassword ? true : undefined}
-                        {...register('currentPassword', {
-                            onChange: () => setSaved(false),
-                            required: 'Current password is required.',
-                        })}
-                    />
-                </Field>
-
-                <Field label="New password" error={errors.newPassword?.message}>
-                    <PasswordInput
-                        autoComplete="new-password"
-                        aria-invalid={errors.newPassword ? true : undefined}
-                        {...register('newPassword', {
-                            // Re-check the confirm box only once it has been visited,
-                            // so it doesn't complain while it's still empty.
-                            onChange: () => {
-                                if (getFieldState('confirmNewPassword').isTouched) void trigger('confirmNewPassword')
-                            },
-                            required: 'New password is required.',
-                            minLength: { value: 8, message: 'New password must be 8 to 72 characters.' },
-                            maxLength: { value: 72, message: 'New password must be 8 to 72 characters.' },
-                            pattern: {
-                                value: /^(?=.*[A-Za-z])(?=.*\d).*$/,
-                                message: 'New password must contain at least one letter and one number.',
-                            },
-                            validate: (value) =>
-                                value !== getValues('currentPassword') ||
-                                'New password must be different from the current password.',
-                        })}
-                    />
-                </Field>
-
-                <Field label="Confirm new password" error={errors.confirmNewPassword?.message}>
-                    <PasswordInput
-                        autoComplete="new-password"
-                        aria-invalid={errors.confirmNewPassword ? true : undefined}
-                        {...register('confirmNewPassword', {
-                            required: 'Please confirm your new password.',
-                            validate: (value) => value === getValues('newPassword') || 'New passwords do not match.',
-                        })}
-                    />
-                    {passwordsMatch && !errors.confirmNewPassword && (
-                        <span role="status" className="text-sm font-medium text-ink">
-                            ✓ Passwords match
-                        </span>
-                    )}
-                </Field>
-
-                <div className="flex flex-wrap items-center gap-4">
-                    <button type="submit" disabled={isSubmitting} className={saveButtonClass}>
-                        {isSubmitting ? 'Changing…' : 'Change password'}
-                    </button>
-                    {saved && <Notice>Password changed</Notice>}
-                </div>
-            </form>
+        <Card title="Security" description="Your password is managed on its own page, away from everyday settings.">
+            <Link
+                to="/security"
+                className="inline-flex h-12 items-center self-start rounded-full border border-line-strong px-6 font-medium hover:bg-surface-2"
+            >
+                Go to Security →
+            </Link>
         </Card>
     )
 }
