@@ -16,6 +16,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Resumes and their versions (SRS 6.6, BR-10 to BR-14). Every lookup is scoped to the user. */
 @Service
@@ -42,8 +44,9 @@ public class ResumeService {
 
     @Transactional(readOnly = true)
     public List<ResumeResponse> list(Long userId) {
+        Map<Long, Long> usage = usageByVersion(userId);
         return resumeRepository.findAllByUserIdOrderByUpdatedAtDescIdDesc(userId).stream()
-                .map(this::toResponse)
+                .map(resume -> toResponse(resume, usage))
                 .toList();
     }
 
@@ -62,7 +65,7 @@ public class ResumeService {
         Resume resume = resumeRepository.save(new Resume(user, cleanName));
         ResumeVersion version = versionRepository.save(new ResumeVersion(resume, resume.nextVersionNumber(), stored));
         resume.getVersions().addFirst(version);
-        return toResponse(resume);
+        return toResponse(resume, Map.of()); // a brand-new resume isn't used by any application yet
     }
 
     /** Adds the next version of an existing resume. Older versions are kept (FR-RES-03). */
@@ -80,14 +83,14 @@ public class ResumeService {
         StoredFile stored = fileStorage.storePdf(resume.getUser(), file);
         ResumeVersion version = versionRepository.save(new ResumeVersion(resume, resume.nextVersionNumber(), stored));
         resume.getVersions().addFirst(version);
-        return toResponse(resume);
+        return toResponse(resume, usageByVersion(userId));
     }
 
     @Transactional
     public ResumeResponse rename(Long userId, Long resumeId, RenameResumeRequest request) {
         Resume resume = findOwnedResume(userId, resumeId);
         resume.setName(request.name().strip());
-        return toResponse(resume);
+        return toResponse(resume, usageByVersion(userId));
     }
 
     /** Deletes a resume and every version's file (FR-RES-07). Applications are never deleted (BR-14). */
@@ -157,7 +160,13 @@ public class ResumeService {
         return cleanName;
     }
 
-    private ResumeResponse toResponse(Resume resume) {
+    /** Version ID → how many of the user's applications use it (FR-RES-04). */
+    private Map<Long, Long> usageByVersion(Long userId) {
+        return versionRepository.countUsageByUser(userId).stream()
+                .collect(Collectors.toMap(VersionUsage::versionId, VersionUsage::applicationCount));
+    }
+
+    private ResumeResponse toResponse(Resume resume, Map<Long, Long> usage) {
         List<ResumeVersionResponse> versions = resume.getVersions().stream()
                 .map(version -> new ResumeVersionResponse(
                         version.getId(),
@@ -165,7 +174,7 @@ public class ResumeService {
                         version.getFile().getOriginalFilename(),
                         version.getFile().getSizeBytes(),
                         version.getFile().getUploadedAt(),
-                        0)) // Counted once applications link to versions (step R3).
+                        usage.getOrDefault(version.getId(), 0L)))
                 .toList();
         return new ResumeResponse(resume.getId(), resume.getName(), resume.getCreatedAt(), versions);
     }

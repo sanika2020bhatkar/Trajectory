@@ -18,6 +18,7 @@ public record ApplicationDetail(
         ApplicationStatus status,
         List<ApplicationStatus> allowedNextStatuses,
         String notes,
+        ResumeLink resume,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -37,6 +38,7 @@ public record ApplicationDetail(
                 application.getStatus(),
                 allowedNextStatuses,
                 application.getNotes(),
+                ResumeLink.from(application.getResumeVersion()),
                 application.getCreatedAt(),
                 application.getUpdatedAt()
         );

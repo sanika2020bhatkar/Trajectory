@@ -147,6 +147,24 @@ class ResumeServiceTest {
         verifyNoInteractions(fileStorage);
     }
 
+    // ---------- list ----------
+
+    @Test
+    @DisplayName("list (FR-RES-04): shows how many applications use each version")
+    void listCountsApplicationsPerVersion() {
+        Resume resume = resume("Tech Resume");
+        ResumeVersion v1 = version(resume, 1);
+        ResumeVersion v2 = version(resume, 2);
+        when(resumeRepository.findAllByUserIdOrderByUpdatedAtDescIdDesc(USER_ID)).thenReturn(java.util.List.of(resume));
+        when(versionRepository.countUsageByUser(USER_ID)).thenReturn(java.util.List.of(new VersionUsage(v2.getId(), 4L)));
+
+        ResumeResponse result = service.list(USER_ID).getFirst();
+
+        assertThat(result.versions()).extracting(ResumeVersionResponse::versionNumber).containsExactly(2, 1);
+        assertThat(result.versions()).extracting(ResumeVersionResponse::applicationCount).containsExactly(4L, 0L);
+        assertThat(v1.getId()).isNotNull();
+    }
+
     // ---------- rename ----------
 
     @Test

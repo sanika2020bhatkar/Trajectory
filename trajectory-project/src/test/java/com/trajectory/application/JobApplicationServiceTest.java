@@ -5,7 +5,11 @@ import com.trajectory.common.exception.InvalidStatusTransitionException;
 import com.trajectory.common.exception.PossibleDuplicateException;
 import com.trajectory.common.exception.ResourceNotFoundException;
 import com.trajectory.common.exception.ValidationFailedException;
+import com.trajectory.file.StoredFile;
 import com.trajectory.history.StatusHistoryService;
+import com.trajectory.resume.Resume;
+import com.trajectory.resume.ResumeVersion;
+import com.trajectory.resume.ResumeVersionRepository;
 import com.trajectory.user.User;
 import com.trajectory.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -34,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -44,6 +50,7 @@ class JobApplicationServiceTest {
 
     private static final Long USER_ID = 1L;
     private static final Long APPLICATION_ID = 10L;
+    private static final Long RESUME_VERSION_ID = 7L;
 
     // "Now" is frozen at 10 Nov 2026, 12:00 noon India time (06:30 UTC).
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
@@ -59,16 +66,23 @@ class JobApplicationServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ResumeVersionRepository resumeVersionRepository;
+
     private final StatusTransitionPolicy transitionPolicy = new StatusTransitionPolicy();
 
     private final User sanika = new User("Sanika Bhatkar", "sanika@example.com", "hashed-password");
+    private final ResumeVersion techResumeV3 = resumeVersion("Tech Resume", 3, RESUME_VERSION_ID);
 
     private JobApplicationService service;
 
     @BeforeEach
     void setUp() {
         service = new JobApplicationService(applicationRepository, historyService, userRepository,
-                transitionPolicy, NOON_10_NOV_INDIA);
+                transitionPolicy, resumeVersionRepository, NOON_10_NOV_INDIA);
+        // Sanika's own "Tech Resume v3". Not every test reaches the lookup, so the stub is lenient.
+        lenient().when(resumeVersionRepository.findByIdAndResumeUserId(RESUME_VERSION_ID, USER_ID))
+                .thenReturn(Optional.of(techResumeV3));
     }
 
     // ---------- create ----------
@@ -152,7 +166,7 @@ class JobApplicationServiceTest {
         // 11 Nov, 01:30 in India, but still 10 Nov, 20:00 in UTC.
         Clock earlyMorningIndia = Clock.fixed(Instant.parse("2026-11-10T20:00:00Z"), INDIA);
         JobApplicationService serviceAtNight = new JobApplicationService(applicationRepository, historyService,
-                userRepository, transitionPolicy, earlyMorningIndia);
+                userRepository, transitionPolicy, resumeVersionRepository, earlyMorningIndia);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
 
         ApplicationDetail result = serviceAtNight.create(USER_ID,
@@ -220,7 +234,7 @@ class JobApplicationServiceTest {
         when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
 
         ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
-                new ChangeStatusRequest(INTERVIEW, "  HR call scheduled  ", null));
+                new ChangeStatusRequest(INTERVIEW, "  HR call scheduled  ", null, null));
 
         assertThat(result.status()).isEqualTo(INTERVIEW);
         verify(historyService).record(application, APPLIED, INTERVIEW, "HR call scheduled");
@@ -234,7 +248,7 @@ class JobApplicationServiceTest {
         when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
 
         assertThatThrownBy(() -> service.changeStatus(USER_ID, APPLICATION_ID,
-                new ChangeStatusRequest(HIRED, null, null)))
+                new ChangeStatusRequest(HIRED, null, null, null)))
                 .isInstanceOf(InvalidStatusTransitionException.class)
                 .hasMessage("Cannot change status from Applied to Hired.");
 
@@ -250,17 +264,170 @@ class JobApplicationServiceTest {
         when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
 
         ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
-                new ChangeStatusRequest(APPLIED, null, null));
+                new ChangeStatusRequest(APPLIED, null, null, RESUME_VERSION_ID));
 
         assertThat(result.applicationDate()).isEqualTo(TODAY);
+    }
+
+    // ---------- resume versions (BR-12, FR-RES-11) ----------
+
+    @Test
+    @DisplayName("create (BR-12): links the chosen resume version and shows it in the details")
+    void createLinksResumeVersion() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY), false);
+
+        assertThat(result.resume()).isNotNull();
+        assertThat(result.resume().resumeName()).isEqualTo("Tech Resume");
+        assertThat(result.resume().versionNumber()).isEqualTo(3);
+        assertThat(result.resume().versionId()).isEqualTo(RESUME_VERSION_ID);
+    }
+
+    @Test
+    @DisplayName("create (BR-12): any status except SAVED needs a resume version")
+    void createRequiresResumeUnlessSaved() {
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY, null), false))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::field)
+                                .containsExactly("resumeVersionId"));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create (BR-12): a SAVED application may have no resume yet")
+    void createSavedWithoutResume() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID,
+                request("Acme Corp", "Java Developer", SAVED, null, null), false);
+
+        assertThat(result.resume()).isNull();
+    }
+
+    @Test
+    @DisplayName("create (BR-12): another user's resume version is rejected on its field")
+    void createRejectsSomeoneElsesResume() {
+        Long rahulsVersionId = 99L;
+        when(resumeVersionRepository.findByIdAndResumeUserId(rahulsVersionId, USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, TODAY, rahulsVersionId), false))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::message)
+                                .containsExactly("Choose one of your resumes."));
+    }
+
+    @Test
+    @DisplayName("create: a missing date and a missing resume are reported together")
+    void createReportsDateAndResumeTogether() {
+        assertThatThrownBy(() -> service.create(USER_ID,
+                request("Acme Corp", "Java Developer", APPLIED, null, null), false))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::field)
+                                .containsExactly("applicationDate", "resumeVersionId"));
+    }
+
+    @Test
+    @DisplayName("update (BR-14): an application whose version was deleted must get a new one")
+    void updateRequiresResumeUnlessSaved() {
+        JobApplication application = applicationWithStatus(INTERVIEW, LocalDate.of(2026, 10, 28));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        assertThatThrownBy(() -> service.update(USER_ID, APPLICATION_ID,
+                updateRequest(LocalDate.of(2026, 10, 28), null)))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::field)
+                                .containsExactly("resumeVersionId"));
+        verify(applicationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("update: changes the linked resume version")
+    void updateChangesResume() {
+        JobApplication application = applicationWithStatus(INTERVIEW, LocalDate.of(2026, 10, 28));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.update(USER_ID, APPLICATION_ID,
+                updateRequest(LocalDate.of(2026, 10, 28), RESUME_VERSION_ID));
+
+        assertThat(result.resume().versionId()).isEqualTo(RESUME_VERSION_ID);
+    }
+
+    @Test
+    @DisplayName("changeStatus (FR-RES-11): SAVED to APPLIED without any resume is rejected")
+    void savedToAppliedNeedsResume() {
+        JobApplication application = applicationWithStatus(SAVED, null);
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        assertThatThrownBy(() -> service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(APPLIED, null, null, null)))
+                .isInstanceOfSatisfying(ValidationFailedException.class, ex ->
+                        assertThat(ex.getFieldErrors())
+                                .extracting(FieldErrorDetail::field)
+                                .containsExactly("resumeVersionId"));
+        assertThat(application.getStatus()).isEqualTo(SAVED);
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    @DisplayName("changeStatus (FR-RES-11): SAVED to APPLIED keeps a resume chosen earlier")
+    void savedToAppliedKeepsExistingResume() {
+        JobApplication application = applicationWithStatus(SAVED, null);
+        application.setResumeVersion(techResumeV3);
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(APPLIED, null, null, null));
+
+        assertThat(result.status()).isEqualTo(APPLIED);
+        assertThat(result.resume().versionId()).isEqualTo(RESUME_VERSION_ID);
+    }
+
+    @Test
+    @DisplayName("changeStatus: other moves don't need a resume (e.g. an old application whose version was deleted)")
+    void otherMovesDontNeedResume() {
+        JobApplication application = applicationWithStatus(APPLIED, LocalDate.of(2026, 10, 28));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.changeStatus(USER_ID, APPLICATION_ID,
+                new ChangeStatusRequest(INTERVIEW, null, null, null));
+
+        assertThat(result.status()).isEqualTo(INTERVIEW);
+        assertThat(result.resume()).isNull();
     }
 
     // ---------- helpers ----------
 
     private static CreateApplicationRequest request(String companyName, String jobTitle,
                                                     ApplicationStatus status, LocalDate applicationDate) {
+        return request(companyName, jobTitle, status, applicationDate, RESUME_VERSION_ID);
+    }
+
+    private static CreateApplicationRequest request(String companyName, String jobTitle, ApplicationStatus status,
+                                                    LocalDate applicationDate, Long resumeVersionId) {
         return new CreateApplicationRequest(companyName, jobTitle, null, null, null,
-                null, null, null, applicationDate, status, null);
+                null, null, null, applicationDate, status, null, resumeVersionId);
+    }
+
+    private static UpdateApplicationRequest updateRequest(LocalDate applicationDate, Long resumeVersionId) {
+        return new UpdateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
+                null, null, null, applicationDate, null, resumeVersionId);
+    }
+
+    private ResumeVersion resumeVersion(String resumeName, int number, Long versionId) {
+        Resume resume = new Resume(sanika, resumeName);
+        ReflectionTestUtils.setField(resume, "id", 2L);
+        StoredFile file = new StoredFile(sanika, "Sanika_Tech_v" + number + ".pdf", "application/pdf", 1234);
+        ResumeVersion version = new ResumeVersion(resume, number, file);
+        ReflectionTestUtils.setField(version, "id", versionId);
+        return version;
     }
 
     private JobApplication applicationWithStatus(ApplicationStatus status, LocalDate applicationDate) {

@@ -1,5 +1,6 @@
 package com.trajectory.application;
 
+import com.trajectory.resume.ResumeVersion;
 import com.trajectory.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -63,6 +64,11 @@ public class JobApplication {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** The exact resume version sent for this job (BR-12). Null for Saved jobs, or if it was deleted (BR-14). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resume_version_id")
+    private ResumeVersion resumeVersion;
 
     @Generated(event = EventType.INSERT)
     @Column(updatable = false)
@@ -176,6 +182,14 @@ public class JobApplication {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public ResumeVersion getResumeVersion() {
+        return resumeVersion;
+    }
+
+    public void setResumeVersion(ResumeVersion resumeVersion) {
+        this.resumeVersion = resumeVersion;
     }
 
     public Instant getCreatedAt() {

@@ -34,6 +34,8 @@ public record UpdateApplicationRequest(
         LocalDate applicationDate,
 
         @Size(max = 5000, message = "Notes must be at most 5,000 characters.")
-        String notes
+        String notes,
+
+        Long resumeVersionId
 ) {
 }

@@ -9,6 +9,8 @@ import com.trajectory.common.exception.ResourceNotFoundException;
 import com.trajectory.common.exception.ValidationFailedException;
 import com.trajectory.history.HistoryEntry;
 import com.trajectory.history.StatusHistoryService;
+import com.trajectory.resume.ResumeVersion;
+import com.trajectory.resume.ResumeVersionRepository;
 import com.trajectory.user.User;
 import com.trajectory.user.UserRepository;
 import org.springframework.data.domain.Page;
@@ -34,17 +36,20 @@ public class JobApplicationService {
     private final StatusHistoryService historyService;
     private final UserRepository userRepository;
     private final StatusTransitionPolicy transitionPolicy;
+    private final ResumeVersionRepository resumeVersionRepository;
     private final Clock clock;
 
     public JobApplicationService(JobApplicationRepository applicationRepository,
                                  StatusHistoryService historyService,
                                  UserRepository userRepository,
                                  StatusTransitionPolicy transitionPolicy,
+                                 ResumeVersionRepository resumeVersionRepository,
                                  Clock clock) {
         this.applicationRepository = applicationRepository;
         this.historyService = historyService;
         this.userRepository = userRepository;
         this.transitionPolicy = transitionPolicy;
+        this.resumeVersionRepository = resumeVersionRepository;
         this.clock = clock;
     }
 
@@ -54,7 +59,10 @@ public class JobApplicationService {
         String jobTitle = request.jobTitle().trim();
         ApplicationStatus status = request.status() != null ? request.status() : ApplicationStatus.APPLIED;
 
-        validateApplicationDate(status, request.applicationDate());
+        // Check the date and the resume together, so the form can show both problems at once.
+        List<FieldErrorDetail> errors = applicationDateErrors(status, request.applicationDate());
+        ResumeVersion resumeVersion = resolveResumeVersion(userId, status, request.resumeVersionId(), errors);
+        throwIfAny(errors);
 
         if (!allowDuplicate && applicationRepository.existsDuplicate(
                 userId, companyName, jobTitle, transitionPolicy.activeStatuses())) {
@@ -73,6 +81,7 @@ public class JobApplicationService {
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
         application.setNotes(trimToNull(request.notes()));
+        application.setResumeVersion(resumeVersion);
 
         applicationRepository.save(application);
         historyService.record(application, null, status, null);
@@ -133,7 +142,10 @@ public class JobApplicationService {
     public ApplicationDetail update(Long userId, Long applicationId, UpdateApplicationRequest request) {
         JobApplication application = findOwned(userId, applicationId);
 
-        validateApplicationDate(application.getStatus(), request.applicationDate());
+        List<FieldErrorDetail> errors = applicationDateErrors(application.getStatus(), request.applicationDate());
+        ResumeVersion resumeVersion = resolveResumeVersion(
+                userId, application.getStatus(), request.resumeVersionId(), errors);
+        throwIfAny(errors);
 
         application.setCompanyName(request.companyName().trim());
         application.setJobTitle(request.jobTitle().trim());
@@ -145,6 +157,7 @@ public class JobApplicationService {
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
         application.setNotes(trimToNull(request.notes()));
+        application.setResumeVersion(resumeVersion);
 
         applicationRepository.saveAndFlush(application);
         return toDetail(application);
@@ -170,7 +183,17 @@ public class JobApplicationService {
             LocalDate date = request.applicationDate() != null ? request.applicationDate()
                     : application.getApplicationDate() != null ? application.getApplicationDate()
                       : LocalDate.now(clock);
-            validateApplicationDate(to, date);
+            List<FieldErrorDetail> errors = applicationDateErrors(to, date);
+
+            // FR-RES-11: moving to Applied needs a resume version. Use the one sent, or keep the one it has.
+            ResumeVersion chosen = null;
+            if (request.resumeVersionId() != null || application.getResumeVersion() == null) {
+                chosen = resolveResumeVersion(userId, to, request.resumeVersionId(), errors);
+            }
+            throwIfAny(errors);
+            if (chosen != null) {
+                application.setResumeVersion(chosen);
+            }
             application.setApplicationDate(date);
         }
 
@@ -192,7 +215,7 @@ public class JobApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Application not found."));
     }
 
-    private void validateApplicationDate(ApplicationStatus status, LocalDate applicationDate) {
+    private List<FieldErrorDetail> applicationDateErrors(ApplicationStatus status, LocalDate applicationDate) {
         List<FieldErrorDetail> errors = new ArrayList<>();
 
         if (applicationDate == null && status != ApplicationStatus.SAVED) {
@@ -201,7 +224,31 @@ public class JobApplicationService {
         if (applicationDate != null && applicationDate.isAfter(LocalDate.now(clock))) {
             errors.add(new FieldErrorDetail("applicationDate", "Application date can't be in the future."));
         }
+        return errors;
+    }
 
+    /**
+     * BR-12: every status except Saved needs a resume version, and it must be one of the user's own.
+     * Problems are added to {@code errors}; returns the version, or null.
+     */
+    private ResumeVersion resolveResumeVersion(Long userId, ApplicationStatus status, Long resumeVersionId,
+                                               List<FieldErrorDetail> errors) {
+        if (resumeVersionId == null) {
+            if (status != ApplicationStatus.SAVED) {
+                errors.add(new FieldErrorDetail("resumeVersionId",
+                        "Choose the resume version you sent for this application."));
+            }
+            return null;
+        }
+        // Another user's version looks exactly like a missing one.
+        return resumeVersionRepository.findByIdAndResumeUserId(resumeVersionId, userId)
+                .orElseGet(() -> {
+                    errors.add(new FieldErrorDetail("resumeVersionId", "Choose one of your resumes."));
+                    return null;
+                });
+    }
+
+    private static void throwIfAny(List<FieldErrorDetail> errors) {
         if (!errors.isEmpty()) {
             throw new ValidationFailedException(errors);
         }
