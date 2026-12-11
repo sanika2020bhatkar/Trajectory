@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeStatus } from '../api/applications'
 import { toErrorResponse } from '../api/client'
-import { listResumes } from '../api/resumes'
+import { listResumes, suggestedVersionId } from '../api/resumes'
 import type { ApplicationDetail, ApplicationStatus, Resume } from '../types/api'
 import { STATUS_LABELS, todayIso } from '../utils/labels'
 import { inputClass } from './Field'
@@ -25,6 +25,7 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
     const [versionId, setVersionId] = useState<number | null>(null)
     const [resumes, setResumes] = useState<Resume[] | null>(null)
     const [resumeError, setResumeError] = useState<string | null>(null)
+    const [autoVersionId, setAutoVersionId] = useState<number | null>(null)
 
     // Saved -> Applied is the one move that needs a date (BR-03) and a resume version (FR-RES-11).
     const needsDate = application.status === 'SAVED' && status === 'APPLIED'
@@ -34,7 +35,13 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
     useEffect(() => {
         if (!needsResume || resumes !== null) return
         listResumes()
-            .then(setResumes)
+            .then((data) => {
+                setResumes(data)
+                // Nothing chosen yet? Pre-select the obvious one, so usually it's just "Save".
+                const suggestion = suggestedVersionId(data)
+                setAutoVersionId(suggestion)
+                setVersionId((current) => current ?? suggestion)
+            })
             .catch((err) => setError(toErrorResponse(err).message))
     }, [needsResume, resumes])
 
@@ -45,13 +52,16 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
             setStatus('')
             setNote('')
             setDate(application.applicationDate ?? todayIso())
-            setVersionId(application.resume?.versionId ?? null) // a resume chosen while it was Saved
+            // A resume chosen while it was Saved wins; otherwise the suggestion (if the list is already loaded).
+            const suggestion = resumes ? suggestedVersionId(resumes) : null
+            setAutoVersionId(application.resume ? null : suggestion)
+            setVersionId(application.resume?.versionId ?? suggestion)
             setError(null)
             setResumeError(null)
             dialog.showModal()
         }
         if (!open && dialog.open) dialog.close()
-    }, [open, application.applicationDate, application.resume])
+    }, [open, application.applicationDate, application.resume, resumes])
 
     const save = async () => {
         if (!status) {
@@ -162,6 +172,9 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                                 }
                                 required
                                 error={resumeError ?? undefined}
+                                hint={!application.resume && versionId !== null && versionId === autoVersionId
+                                    ? 'Pre-selected: the latest version of your most recently updated resume. Change it if you sent a different one.'
+                                    : undefined}
                             />
                         )}
                     </div>

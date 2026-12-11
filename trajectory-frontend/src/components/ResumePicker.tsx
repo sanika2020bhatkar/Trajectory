@@ -14,11 +14,12 @@ type ResumePickerProps = {
     onUploaded: (resume: Resume) => void
     required: boolean
     error?: string
+    hint?: string // e.g. "Pre-selected for you", shown under the dropdowns
 }
 
 // Choose which resume, and which version of it, was sent for an application (FR-RES-08).
 // Two dropdowns: first the resume, then its version (the newest is picked for you).
-function ResumePicker({ resumes, versionId, onChange, onUploaded, required, error }: ResumePickerProps) {
+function ResumePicker({ resumes, versionId, onChange, onUploaded, required, error, hint }: ResumePickerProps) {
     const [uploadMode, setUploadMode] = useState<UploadMode | null>(null)
 
     const selectedResume = resumes.find((resume) => resume.versions.some((v) => v.id === versionId))
@@ -87,6 +88,7 @@ function ResumePicker({ resumes, versionId, onChange, onUploaded, required, erro
             )}
 
             {error && <span className="text-sm font-medium text-accent-text">{error}</span>}
+            {!error && hint && <span className="text-sm text-muted">{hint}</span>}
 
             {resumes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

@@ -7,6 +7,12 @@ export const MAX_RESUMES = 10
 export const MAX_VERSIONS = 10
 export const MAX_RESUME_BYTES = 2 * 1024 * 1024
 
+// The version to pre-select when the user hasn't chosen one: the latest version of the resume
+// uploaded or updated most recently (the list comes newest first). With one resume, that's the one.
+export function suggestedVersionId(resumes: Resume[]): number | null {
+    return resumes[0]?.versions[0]?.id ?? null
+}
+
 export async function listResumes(): Promise<Resume[]> {
     const response = await api.get<Resume[]>('/resumes')
     return response.data

@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { createApplication, getApplication, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
-import { listResumes } from '../api/resumes'
+import { listResumes, suggestedVersionId } from '../api/resumes'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import Field, { inputClass } from '../components/Field'
@@ -120,6 +120,7 @@ function ApplicationForm() {
     const [resumes, setResumes] = useState<Resume[] | null>(null)
     const [resumesError, setResumesError] = useState<string | null>(null)
     const [showMobilePreview, setShowMobilePreview] = useState(false)
+    const [autoVersionId, setAutoVersionId] = useState<number | null>(null)
 
     const {
         register,
@@ -127,6 +128,7 @@ function ApplicationForm() {
         reset,
         setError,
         getValues,
+        setValue,
         control,
         formState: { errors, isSubmitting },
     } = useForm<FormValues>({ defaultValues: EMPTY_FORM, mode: 'onTouched' })
@@ -134,9 +136,18 @@ function ApplicationForm() {
     // The user's resumes, for the "Resume sent" picker.
     useEffect(() => {
         listResumes()
-            .then(setResumes)
+            .then((data) => {
+                setResumes(data)
+                // New application: pre-select the obvious resume so it's usually one click.
+                // (Editing keeps what was saved, and never guesses for a deleted version.)
+                if (!isEdit && getValues('resumeVersionId') === null) {
+                    const suggestion = suggestedVersionId(data)
+                    setAutoVersionId(suggestion)
+                    setValue('resumeVersionId', suggestion)
+                }
+            })
             .catch((error) => setResumesError(toErrorResponse(error).message))
-    }, [])
+    }, [isEdit, getValues, setValue])
 
     // Re-render when these change: the preview follows the chosen version, and "required" follows the status.
     const chosenVersionId = useWatch({ control, name: 'resumeVersionId' })
@@ -352,7 +363,21 @@ function ApplicationForm() {
                             </div>
                         ) : (
                             <Field label="Status">
-                                <Select {...register('status', { deps: ['applicationDate', 'resumeVersionId'] })}>
+                                <Select
+                                    {...register('status', {
+                                        deps: ['applicationDate', 'resumeVersionId'],
+                                        // A suggested resume only makes sense once you've applied:
+                                        // clear it for Saved, bring it back when you switch away again.
+                                        onChange: (event) => {
+                                            const current = getValues('resumeVersionId')
+                                            if (event.target.value === 'SAVED' && current === autoVersionId) {
+                                                setValue('resumeVersionId', null)
+                                            } else if (event.target.value !== 'SAVED' && current === null) {
+                                                setValue('resumeVersionId', autoVersionId)
+                                            }
+                                        },
+                                    })}
+                                >
                                     {STATUSES.map((status) => (
                                         <option key={status} value={status}>
                                             {STATUS_LABELS[status]}
@@ -430,6 +455,9 @@ function ApplicationForm() {
                                     onUploaded={addUploadedResume}
                                     required={resumeRequired}
                                     error={errors.resumeVersionId?.message}
+                                    hint={field.value !== null && field.value === autoVersionId
+                                        ? 'Pre-selected: the latest version of your most recently updated resume. Change it if you sent a different one.'
+                                        : undefined}
                                 />
                             )}
                         />
