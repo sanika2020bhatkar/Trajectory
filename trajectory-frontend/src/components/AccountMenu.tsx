@@ -8,7 +8,7 @@ const itemClass =
     'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-ink outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
 
 // The account button at the bottom of the sidebar: avatar, name and email. Clicking it opens a
-// small menu above it: Profile, Security, theme and Log out.
+// small menu above it: Settings, theme and Log out.
 // Closes on a click outside, on Esc, or after choosing an item. Arrow keys move between items.
 function AccountMenu() {
     const { user, logout } = useAuth()
@@ -21,7 +21,7 @@ function AccountMenu() {
     const menuRef = useRef<HTMLDivElement>(null)
 
     const dark = resolvedTheme === 'dark'
-    const onAccountPage = pathname === '/profile' || pathname === '/security'
+    const onSettingsPage = pathname.startsWith('/settings')
 
     const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 
@@ -86,7 +86,7 @@ function AccountMenu() {
                 aria-expanded={open}
                 aria-label={`Account menu for ${user.fullName}`}
                 className={`flex w-full items-center gap-3 rounded-xl border border-line p-2.5 text-left transition-colors hover:bg-surface ${
-                    open || onAccountPage ? 'bg-surface' : 'bg-surface/60'
+                    open || onSettingsPage ? 'bg-surface' : 'bg-surface/60'
                 }`}
             >
                 <span
@@ -112,13 +112,9 @@ function AccountMenu() {
                     onKeyDown={onMenuKeyDown}
                     className="absolute bottom-full left-0 z-20 mb-2 flex w-full min-w-56 flex-col gap-1 rounded-2xl border border-line bg-surface p-2 shadow-xl shadow-black/10"
                 >
-                    <Link to="/profile" role="menuitem" onClick={() => close()} className={itemClass}>
-                        <Icon path="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z" />
-                        Profile
-                    </Link>
-                    <Link to="/security" role="menuitem" onClick={() => close()} className={itemClass}>
-                        <Icon path="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                        Security
+                    <Link to="/settings/profile" role="menuitem" onClick={() => close()} className={itemClass}>
+                        <Icon path="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                        Settings
                     </Link>
                     <button type="button" role="menuitem" onClick={() => setTheme(dark ? 'light' : 'dark')} className={itemClass}>
                         {dark ? (

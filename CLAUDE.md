@@ -104,8 +104,8 @@ The redesign of what already exists, plus animations. No new features or backend
 | D1 | New colours and fonts (tokens), GSAP, page-entrance animation | Done |
 | D2 | Landing page redesign (moved up from the end at Sanika's request): hero with an animated app preview, how it works, three feature cards, status colour tokens (the "How it's built", theme and privacy blocks were removed at Sanika's request) | Done |
 | D3 | Sidebar layout (slide-in menu on phones), account menu in the sidebar footer, pages open at the top | Done |
-| D4 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | Next |
-| D5 | Dashboard redesign | |
+| D4 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | Done |
+| D5 | Dashboard redesign | Next |
 | D6 | Applications list redesign (status filter chips, table) | |
 | D7 | Application details redesign (progress bar, history, resume card) and the Change status dialog | |
 | D8 | Add/Edit form and Resumes page redesign | |

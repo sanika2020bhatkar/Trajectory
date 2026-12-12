@@ -9,15 +9,19 @@ import Sidebar from './Sidebar'
 function Layout() {
     const location = useLocation()
     const mainRef = useRef<HTMLElement>(null)
+    // Which page we are on. The Settings tabs count as one page, so switching tabs
+    // doesn't jump to the top or replay the whole page's entrance.
+    const pageKey = location.pathname.startsWith('/settings/') ? '/settings' : location.pathname
+
     // Every new page starts at the top. React Router keeps the old scroll position otherwise,
     // so a long page scrolled halfway down would open the next page halfway down too.
     // "instant" overrides the smooth scrolling set in index.css.
     useLayoutEffect(() => {
         window.scrollTo({ top: 0, behavior: 'instant' })
-    }, [location.pathname])
+    }, [pageKey])
 
     // Sections of each page slide in when it opens.
-    usePageEnter(mainRef, location.pathname)
+    usePageEnter(mainRef, pageKey)
 
     return (
         <div className="flex min-h-screen bg-page text-ink">

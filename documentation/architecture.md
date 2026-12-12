@@ -202,14 +202,15 @@ src/
 ├── motion/                 GSAP animation helpers (v1.2): usePageEnter (sections slide in on each page),
 │                           useLandingMotion (landing page hero, moving card, scroll reveals)
 ├── pages/                  Landing, Login, Register, Dashboard, ApplicationsList,
-│                           ApplicationForm, ApplicationDetails, Resumes, Profile, Security, NotFound
+│                           ApplicationForm, ApplicationDetails, Resumes, NotFound,
+│                           settings/ (v1.2: Settings page with ProfileTab, SecurityTab, AppearanceTab)
 ├── components/             Shared UI: Layout (v1.2: sidebar beside the page, scrolls to the top on each page),
 │                           Sidebar (v1.2: logo, main links, account menu at the bottom; hidden on phones),
 │                           MobileNav (v1.2: phone top bar and slide-in menu, a <dialog> animated with GSAP),
 │                           StatusBadge, Pagination, ConfirmDialog, EmptyState,
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
-│                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard,
-│                           AccountMenu (avatar menu with Profile, Security, theme, Log out; v1.2: in the sidebar footer, opens upward)
+│                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
+│                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out)
 ├── types/                  TypeScript types matching the API data shapes
 └── utils/                  Enum labels, date formatting
 ```
@@ -226,7 +227,10 @@ src/
 | `/applications/new` | Add application | Logged in |
 | `/applications/:id` | Application details and history | Logged in |
 | `/applications/:id/edit` | Edit application | Logged in |
-| `/profile` | Profile and change password | Logged in |
+| `/resumes` | Resumes | Logged in |
+| `/settings/profile` | Settings: name and email (`/settings` and the old `/profile` redirect here) | Logged in |
+| `/settings/security` | Settings: change password (the old `/security` redirects here) | Logged in |
+| `/settings/appearance` | Settings: Light, Dark or System theme | Logged in |
 | `*` | Not found | Public |
 
 `ProtectedRoute` redirects to `/login` when there's no token.
@@ -359,3 +363,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | Added `SettingsCard` and `AccountMenu` (the main nav is Dashboard, Applications, Resumes; Profile, Security, theme and Log out moved into the avatar menu) |
 | 1.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 started: GSAP and the `motion/` folder |
 | 1.3.1 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D3: `Sidebar` and `MobileNav`; `Layout` uses a left sidebar; `AccountMenu` moved to the sidebar footer |
+| 1.3.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D4: one Settings page with tabs replaces Profile and Security; routes table updated (`/resumes`, `/settings/*`, old URLs redirect) |

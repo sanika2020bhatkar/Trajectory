@@ -12,8 +12,9 @@ const TITLES: { path: string; title: string }[] = [
     { path: '/applications/:id/edit', title: 'Edit application · Trajectory' },
     { path: '/applications/:id', title: 'Application details · Trajectory' },
     { path: '/resumes', title: 'Resumes · Trajectory' },
-    { path: '/profile', title: 'Profile · Trajectory' },
-    { path: '/security', title: 'Security · Trajectory' },
+    { path: '/settings/profile', title: 'Profile · Settings · Trajectory' },
+    { path: '/settings/security', title: 'Security · Settings · Trajectory' },
+    { path: '/settings/appearance', title: 'Appearance · Settings · Trajectory' },
 ]
 
 // Draws nothing; it only updates document.title whenever the address changes.

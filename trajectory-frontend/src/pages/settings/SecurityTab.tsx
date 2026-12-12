@@ -1,39 +1,26 @@
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router'
-import { toErrorResponse } from '../api/client'
-import { changePassword } from '../api/users'
-import { useAuth } from '../auth/AuthContext'
-import Field from '../components/Field'
-import PageHeader from '../components/PageHeader'
-import PasswordInput from '../components/PasswordInput'
-import { Card, FormError, Notice, saveButtonClass } from '../components/SettingsCard'
-import type { ChangePasswordRequest } from '../types/api'
+import { toErrorResponse } from '../../api/client'
+import { changePassword } from '../../api/users'
+import Field from '../../components/Field'
+import PasswordInput from '../../components/PasswordInput'
+import { Card, FormError, Notice, saveButtonClass } from '../../components/SettingsCard'
+import type { ChangePasswordRequest } from '../../types/api'
 
-// Password changes live here, on their own page, instead of next to everyday settings (FR-AUTH-08).
+// Settings → Security: change the password (FR-AUTH-08), plus a few safety tips.
 // The current password is always required, so someone at an unlocked laptop can't change it.
-function Security() {
-    const { user } = useAuth()
-
+function SecurityTab() {
     return (
-        <div className="flex flex-col gap-8">
-            <Link to="/profile" className="inline-flex h-10 items-center self-start font-medium text-accent-text">
-                ← Profile
-            </Link>
-            <PageHeader eyebrow="Security" title="Password and sign-in">
-                Signed in as {user?.email}
-            </PageHeader>
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-                <PasswordCard />
-                <Card title="Staying safe" description="A few habits that keep your job search private.">
-                    <ul className="flex list-disc flex-col gap-3 pl-5 text-muted">
-                        <li>Use a password you don't use anywhere else.</li>
-                        <li>Log out when you're done on a shared or public computer.</li>
-                        <li>You're signed out automatically after an hour, so an open tab doesn't stay logged in forever.</li>
-                        <li>Changing your password needs your current one, so nobody can change it just because your laptop is unlocked.</li>
-                    </ul>
-                </Card>
-            </div>
+        <div className="flex flex-col gap-5">
+            <PasswordCard />
+            <section className="flex flex-col gap-2 rounded-card bg-surface-2 p-5 sm:p-6">
+                <h2 className="font-semibold">Staying safe</h2>
+                <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted">
+                    <li>Use a password you don't use anywhere else.</li>
+                    <li>Log out when you're done on a shared or public computer.</li>
+                    <li>You're signed out automatically after an hour, so an open tab doesn't stay logged in forever.</li>
+                </ul>
+            </section>
         </div>
     )
 }
@@ -93,7 +80,7 @@ function PasswordCard() {
     }
 
     return (
-        <Card title="Change password" description="You'll stay logged in on this device after changing it.">
+        <Card title="Change password" description="At least 8 characters, with a letter and a number. You'll stay logged in on this device.">
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
                 {formError && <FormError message={formError} />}
 
@@ -159,4 +146,4 @@ function PasswordCard() {
     )
 }
 
-export default Security
+export default SecurityTab

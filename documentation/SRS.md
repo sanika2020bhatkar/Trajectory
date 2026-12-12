@@ -73,11 +73,19 @@ Trajectory gives them one place for every application, its current status and it
 - Side-by-side PDF preview on the application form and the details page
 - Change password moves to its own Security page
 
-**v1.2: Auto-fill**
-- Fill the application form from a pasted job link (company career pages) or pasted job description (LinkedIn, Naukri, Indeed), checked by the user before saving; accuracy measured against a test set
+**v1.2: Quality and Motion**
+- A visual redesign of the existing pages (the "Workspace" look: left sidebar, a slide-in menu on phones) and animations with GSAP that respect the "reduce motion" setting
+- One Settings page with Profile, Security and Appearance tabs replaces the separate Profile and Security pages
+- No new features or backend changes
 
 **v1.3: My Details**
-- A personal toolkit for application forms: quick details as label + value (phone, addresses, links) with copy buttons, certifications (ID, dates, expiry, PDF), projects and experience. Not for government ID numbers or passwords for other sites.
+- A personal toolkit for application forms: quick details as label + value (name, address, phone, links, skills) with copy buttons, certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects and experience. Not for government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+
+**v1.4: Auto-fill**
+- Fill the application form from a pasted job link (company career pages) or pasted job description (LinkedIn, Naukri, Indeed), checked by the user before saving; accuracy measured against a test set
+
+**v1.5: Contacts and follow-ups**
+- Log emails to recruiters per application, follow-up dates and in-app reminders (email reminders later)
 
 **Later**
 - Interview round tracking
@@ -123,7 +131,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-AUTH-05 | The system shall require a valid JWT for all endpoints except register, login and health check. | M |
 | FR-AUTH-06 | The system shall allow a user to log out (client discards the token). | M |
 | FR-AUTH-07 | The system shall allow a user to view and edit their profile (full name). | M |
-| FR-AUTH-08 | The system shall allow a user to change their password after confirming the current one, on a separate Security page (not the Profile page). | S |
+| FR-AUTH-08 | The system shall allow a user to change their password after confirming the current one, in the Security tab of the Settings page (separate from the Profile tab). | S |
 | FR-AUTH-09 | The system shall allow a user to reset a forgotten password via email. | L |
 
 ### 6.2 Job application management
@@ -187,7 +195,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-UI-01 | The system shall offer Light, Dark and System themes. System follows the device's setting and is the default. | S |
-| FR-UI-02 | The system shall let the user switch theme from a toggle in the top bar and from the Appearance setting on the Profile page. | S |
+| FR-UI-02 | The system shall let the user switch theme from the account menu and from the Appearance tab of the Settings page. | S |
 | FR-UI-03 | The system shall remember the chosen theme in the browser (localStorage). No backend change is needed. | S |
 
 ### 6.6 Resumes (v1.1)
@@ -387,7 +395,7 @@ v1.0 is complete when all of the following are true:
 5. The application form and details page show the chosen version in a preview beside the details.
 6. An application keeps the exact version it was sent with, even after newer versions are uploaded.
 7. Deleting a version or resume leaves its applications intact, showing "Resume deleted".
-8. Change password is on its own Security page and still requires the current password.
+8. Change password is on its own Security page and still requires the current password (since v1.2, the Security tab of Settings).
 9. All of this works locally, in Docker and in the deployed app.
 
 ---
@@ -431,3 +439,4 @@ v1.0 is complete when all of the following are true:
 | 1.0.3 | 5 Nov 2026 | Sanika Bhatkar | Added light/dark theme requirements (section 6.5) |
 | 1.0.4 | 5 Nov 2026 | Sanika Bhatkar | Java version changed from 21 to 25 (LTS) |
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | v1.1 scope: resumes with versions, resume per application, PDF preview (6.6, BR-10–14), Security page (FR-AUTH-08); roadmap for v1.2 auto-fill and v1.3 My Details |
+| 1.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 Quality and Motion: roadmap reordered (v1.2 redesign, v1.3 My Details, v1.4 Auto-fill, v1.5 Contacts); Settings page with tabs (FR-AUTH-08, FR-UI-02) |
