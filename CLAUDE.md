@@ -102,15 +102,16 @@ The redesign of what already exists, plus animations. No new features or backend
 | Step | Build | Status |
 |---|---|---|
 | D1 | New colours and fonts (tokens), GSAP, page-entrance animation | Done |
-| D2 | Sidebar layout (slide-in menu on phones), account menu in the sidebar footer | Next |
-| D3 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | |
-| D4 | Dashboard redesign | |
-| D5 | Applications list redesign (status filter chips, table) | |
-| D6 | Application details redesign (progress bar, history, resume card) and the Change status dialog | |
-| D7 | Add/Edit form and Resumes page redesign | |
-| D8 | Landing, login and register, final animation and dark mode pass, merge and go live | |
+| D2 | Landing page redesign (moved up from the end at Sanika's request): hero with an animated app preview, how it works, three feature cards, status colour tokens (the "How it's built", theme and privacy blocks were removed at Sanika's request) | Done |
+| D3 | Sidebar layout (slide-in menu on phones), account menu in the sidebar footer | Next |
+| D4 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | |
+| D5 | Dashboard redesign | |
+| D6 | Applications list redesign (status filter chips, table) | |
+| D7 | Application details redesign (progress bar, history, resume card) and the Change status dialog | |
+| D8 | Add/Edit form and Resumes page redesign | |
+| D9 | Log in and register, final animation and dark mode pass, merge and go live | |
 
-v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence). Every animation respects the "reduce motion" setting. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
+v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
 
 Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5); an "applications per week" chart.
 

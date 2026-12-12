@@ -199,7 +199,8 @@ src/
 ├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes)
 ├── auth/                   AuthContext (current user, token, login/logout), ProtectedRoute
 ├── theme/                  ThemeContext (Light / Dark / System, saved in localStorage)
-├── motion/                 GSAP animation helpers (v1.2): usePageEnter (sections slide in on each page)
+├── motion/                 GSAP animation helpers (v1.2): usePageEnter (sections slide in on each page),
+│                           useLandingMotion (landing page hero, moving card, scroll reveals)
 ├── pages/                  Landing, Login, Register, Dashboard, ApplicationsList,
 │                           ApplicationForm, ApplicationDetails, Resumes, Profile, Security, NotFound
 ├── components/             Shared UI: Layout, StatusBadge, Pagination, ConfirmDialog, EmptyState,

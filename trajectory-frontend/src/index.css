@@ -24,6 +24,13 @@
   --block: #1f1d1a;         /* bold dark blocks */
   --on-block: #fbfaf7;
   --on-block-muted: #b8b1a6;
+
+  /* Status colours (v1.2): each has a strong colour (dots, lines), an ink (text) and a soft background. */
+  --blue: #2f5fd0;   --blue-ink: #23479e;   --blue-soft: #eaf0fd;    /* Applied */
+  --amber: #d29a1f;  --amber-ink: #8a5a00;  --amber-soft: #fdf3e1;   /* In progress */
+  --violet: #6b3fc4; --violet-ink: #5530a3; --violet-soft: #f1ecfc;  /* Interview */
+  --green: #1f7a4a;  --green-ink: #1b6a40;  --green-soft: #e6f4ec;   /* Offer received, Hired */
+  --red: #c2412f;    --red-ink: #9a3227;    --red-soft: #fbeae7;     /* Not selected */
 }
 
 /* ---------- Design tokens: dark mode ---------- */
@@ -45,6 +52,12 @@
   --block: #24211d;
   --on-block: #f2eee6;
   --on-block-muted: #a8a095;
+
+  --blue: #7c9cf5;   --blue-ink: #a9bff9;   --blue-soft: rgb(124 156 245 / 0.14);
+  --amber: #e0b04a;  --amber-ink: #ecc678;  --amber-soft: rgb(224 176 74 / 0.14);
+  --violet: #a585f0; --violet-ink: #c4adf7; --violet-soft: rgb(165 133 240 / 0.15);
+  --green: #4fbf85;  --green-ink: #7ed6a6;  --green-soft: rgb(79 191 133 / 0.14);
+  --red: #e0715f;    --red-ink: #ee9a8b;    --red-soft: rgb(224 113 95 / 0.14);
 }
 
 /* Turn the tokens into Tailwind classes: bg-page, text-ink, bg-button, rounded-card, font-display ... */
@@ -64,6 +77,21 @@
   --color-block: var(--block);
   --color-on-block: var(--on-block);
   --color-on-block-muted: var(--on-block-muted);
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-blue-soft: var(--blue-soft);
+  --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-soft: var(--amber-soft);
+  --color-violet: var(--violet);
+  --color-violet-ink: var(--violet-ink);
+  --color-violet-soft: var(--violet-soft);
+  --color-green: var(--green);
+  --color-green-ink: var(--green-ink);
+  --color-green-soft: var(--green-soft);
+  --color-red: var(--red);
+  --color-red-ink: var(--red-ink);
+  --color-red-soft: var(--red-soft);
 
   --font-sans: "Inter", system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, serif;
@@ -77,4 +105,12 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Links to sections on the same page (like the landing page's "How it works") scroll smoothly,
+   unless the user asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
