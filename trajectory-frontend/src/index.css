@@ -3,46 +3,48 @@
 /* Dark mode is switched on by putting the class "dark" on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Design tokens: light mode (default) ---------- */
+/* ---------- Design tokens: light mode (default) ----------
+   v1.2 "Workspace" look: warm off-white, white cards, near-black text and buttons,
+   burnt orange as the one accent colour. */
 :root {
-  --page: #e6dccd;          /* beige page (60%) */
-  --surface: #f4ede2;       /* cream cards */
-  --surface-2: #d8ccba;     /* taupe details */
-  --ink: #151310;           /* black text (30%) */
-  --muted: #5a5146;         /* secondary text */
-  --line: rgb(21 19 16 / 0.12);
-  --line-strong: rgb(21 19 16 / 0.22);
+  --page: #fbfaf7;          /* warm off-white page */
+  --surface: #ffffff;       /* cards */
+  --surface-2: #f4f2ed;     /* sidebar, soft panels, hover */
+  --ink: #1f1d1a;           /* main text */
+  --muted: #6b665e;         /* secondary text (passes 4.5:1 on white) */
+  --line: #ece8e1;          /* card borders */
+  --line-strong: #e0dbd2;   /* input borders */
 
-  --accent: #cc5500;        /* burnt orange pop (10%): big numbers, highlights */
-  --accent-text: #9a3d00;   /* burnt orange for small text, readable on beige */
-  --accent-soft: rgb(204 85 0 / 0.12);
-  --button: #b34a00;        /* main button background */
-  --on-button: #fff8ee;     /* text on the main button */
+  --accent: #c2551f;        /* burnt orange: highlights, active things */
+  --accent-text: #9a3f12;   /* burnt orange for small text */
+  --accent-soft: #fff4ec;   /* light orange background */
+  --button: #1f1d1a;        /* main button: near-black */
+  --on-button: #fbfaf7;     /* text on the main button */
 
-  --block: #151310;         /* bold black blocks, e.g. the route card */
-  --on-block: #f3ebdd;
-  --on-block-muted: #b3a99a;
+  --block: #1f1d1a;         /* bold dark blocks */
+  --on-block: #fbfaf7;
+  --on-block-muted: #b8b1a6;
 }
 
 /* ---------- Design tokens: dark mode ---------- */
 .dark {
-  --page: #151310;
-  --surface: #1f1c18;
-  --surface-2: #2b2722;
-  --ink: #f3ebdd;
-  --muted: #b3a99a;
-  --line: rgb(243 235 221 / 0.12);
-  --line-strong: rgb(243 235 221 / 0.28);
+  --page: #141311;
+  --surface: #1c1a17;
+  --surface-2: #24211d;
+  --ink: #f2eee6;
+  --muted: #a8a095;
+  --line: rgb(242 238 230 / 0.1);
+  --line-strong: rgb(242 238 230 / 0.2);
 
-  --accent: #e8732a;
-  --accent-text: #f08a47;
-  --accent-soft: rgb(232 115 42 / 0.16);
-  --button: #e8732a;
-  --on-button: #151310;
+  --accent: #e07a45;
+  --accent-text: #ee9466;
+  --accent-soft: rgb(224 122 69 / 0.14);
+  --button: #f2eee6;
+  --on-button: #141311;
 
-  --block: #1f1c18;
-  --on-block: #f3ebdd;
-  --on-block-muted: #b3a99a;
+  --block: #24211d;
+  --on-block: #f2eee6;
+  --on-block-muted: #a8a095;
 }
 
 /* Turn the tokens into Tailwind classes: bg-page, text-ink, bg-button, rounded-card, font-display ... */
@@ -64,9 +66,9 @@
   --color-on-block-muted: var(--on-block-muted);
 
   --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
 
-  --radius-card: 1.75rem;
+  --radius-card: 1rem;
 }
 
 body {

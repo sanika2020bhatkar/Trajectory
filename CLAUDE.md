@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 and v1.1 are complete and deployed. Next: v1.2.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 and v1.1 are complete and deployed. Now building v1.2.
 
 ## How to work with Sanika
 
@@ -41,7 +41,7 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 ## Tech stack
 
 - Backend: Java 25, Spring Boot 4.1.2, Spring Web MVC, Spring Data JPA (Hibernate 7), Spring Security with its OAuth2 resource server JWT support (HS256), Bean Validation, Flyway, MySQL, BCrypt, springdoc-openapi 3.2.0, Actuator, JUnit 5 + Mockito + AssertJ, Maven wrapper (Maven 3.10.0)
-- Frontend: React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8 (import from `react-router`), Axios, React Hook Form. The dashboard's status chart uses plain CSS bars; Recharts is not used.
+- Frontend: React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8 (import from `react-router`), Axios, React Hook Form, GSAP (animations, from v1.2). The dashboard's status chart uses plain CSS bars; Recharts is not used.
 - DevOps: Docker (multi-stage builds), Docker Compose, Nginx (serves the frontend and forwards `/api`)
 - Hosting: Render (backend web service from `trajectory-project/Dockerfile`, frontend static site), TiDB Cloud Starter (MySQL-compatible database, AWS Singapore)
 
@@ -67,7 +67,7 @@ docker-compose.yml      MySQL + backend + frontend
 - Every error uses the standard JSON shape with a machine-readable `code` (api-design.md 2.4–2.5), built by one `GlobalExceptionHandler`.
 - Secrets come from environment variables. Never commit passwords, the JWT secret or database credentials (local, Docker, TiDB or Render). Keep a `.env.example` with placeholders.
 - Enums are stored as VARCHAR with `@Enumerated(EnumType.STRING)`.
-- Frontend: the theme colours are tokens in `src/index.css` (cream, black, burnt orange; light and dark). Use the tokens, not raw colours. Every page must work at 360 px width.
+- Frontend: the theme colours are tokens in `src/index.css` (v1.2 "Workspace" look: warm off-white, white cards, near-black text and buttons, burnt orange accent; Fraunces for headings, Inter for text; light and dark). Use the tokens, not raw colours. Every page must work at 360 px width.
 
 ## Build history
 
@@ -95,10 +95,28 @@ v1.1 decisions: resume files are stored in the database (Render has no permanent
 
 Workflow for each release: build on a Git branch named after the release (for example `v1.2`), push it, and merge into `main` only when the release is finished. Render deploys only `main`. A branch with new migrations must not be mixed with `main` on the local database.
 
-Roadmap after v1.1:
-- v1.2 Quality and Motion: an overall visual redesign (Sanika feels the UI looks too simple; concepts on the design canvas first) and animations with GSAP (agreed). Everyday polish stays in CSS/Tailwind. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are undecided: show a demo first and ask before adding any.
-- v1.3 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with guidance notes, structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Highlight auto-filled fields and never overwrite fields the user typed. Needs approval for the Anthropic Java SDK dependency.
-- v1.4 My Details: quick details as label + value with copy buttons, certifications (ID, dates, expiry, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+### v1.2 Quality and Motion (in progress, branch `v1.2`)
+
+The redesign of what already exists, plus animations. No new features or backend changes. The chosen design is the "Workspace" direction on the claude.ai design canvas "Trajectory redesign concepts": a calm, Notion-like look with a left sidebar (a slide-in menu on phones) and one Settings page with tabs.
+
+| Step | Build | Status |
+|---|---|---|
+| D1 | New colours and fonts (tokens), GSAP, page-entrance animation | Done |
+| D2 | Sidebar layout (slide-in menu on phones), account menu in the sidebar footer | Next |
+| D3 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | |
+| D4 | Dashboard redesign | |
+| D5 | Applications list redesign (status filter chips, table) | |
+| D6 | Application details redesign (progress bar, history, resume card) and the Change status dialog | |
+| D7 | Add/Edit form and Resumes page redesign | |
+| D8 | Landing, login and register, final animation and dark mode pass, merge and go live | |
+
+v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence). Every animation respects the "reduce motion" setting. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
+
+Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5); an "applications per week" chart.
+
+Roadmap after v1.2 (order changed on 12 Dec 2026: My Details before Auto-fill):
+- v1.3 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+- v1.4 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with guidance notes, structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Highlight auto-filled fields and never overwrite fields the user typed. Needs approval for the Anthropic Java SDK dependency.
 - v1.5 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
 
 ## Notes

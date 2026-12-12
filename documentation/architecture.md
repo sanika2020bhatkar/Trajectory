@@ -199,6 +199,7 @@ src/
 ├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes)
 ├── auth/                   AuthContext (current user, token, login/logout), ProtectedRoute
 ├── theme/                  ThemeContext (Light / Dark / System, saved in localStorage)
+├── motion/                 GSAP animation helpers (v1.2): usePageEnter (sections slide in on each page)
 ├── pages/                  Landing, Login, Register, Dashboard, ApplicationsList,
 │                           ApplicationForm, ApplicationDetails, Resumes, Profile, Security, NotFound
 ├── components/             Shared UI: Layout, StatusBadge, Pagination, ConfirmDialog, EmptyState,
@@ -352,3 +353,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.1 | 19 Nov 2026 | Sanika Bhatkar | Updated to match the built backend: `trajectory-project` folder, Spring Security's built-in JWT validation, `JwtConfig`, main class name, `mysql:8.4` on host port 3307 |
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | v1.1: `file` and `resume` packages, Resumes and Security pages, resume components, upload limits and PDF preview decisions; frontend tree matches the built app |
 | 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | Added `SettingsCard` and `AccountMenu` (the main nav is Dashboard, Applications, Resumes; Profile, Security, theme and Log out moved into the avatar menu) |
+| 1.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 started: GSAP and the `motion/` folder |

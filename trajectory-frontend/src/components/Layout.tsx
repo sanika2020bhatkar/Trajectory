@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from 'react-router'
+import { useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { usePageEnter } from '../motion/usePageEnter'
 import AccountMenu from './AccountMenu'
 import Logo from './Logo'
 
@@ -9,6 +11,11 @@ const links = [
 ]
 
 function Layout() {
+    const location = useLocation()
+    const mainRef = useRef<HTMLElement>(null)
+    // Sections of each page slide in when it opens.
+    usePageEnter(mainRef, location.pathname)
+
     return (
         <div className="min-h-screen bg-page text-ink">
             <header className="border-b border-line">
@@ -38,7 +45,7 @@ function Layout() {
                 </div>
             </header>
 
-            <main className="mx-auto max-w-6xl px-6 py-12">
+            <main ref={mainRef} className="mx-auto max-w-6xl px-6 py-12">
                 <Outlet />
             </main>
         </div>
