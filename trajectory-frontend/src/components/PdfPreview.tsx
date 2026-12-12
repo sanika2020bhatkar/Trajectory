@@ -42,23 +42,23 @@ function PdfPreview({ resumeId, versionId, filename, title }: PdfPreviewProps) {
         <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-col">
-                    {title && <span className="text-sm font-medium text-muted">{title}</span>}
-                    <span className="truncate font-semibold">{filename}</span>
+                    {title && <span className="text-[0.8125rem] text-muted">{title}</span>}
+                    <span className="truncate text-sm font-semibold">{filename}</span>
                 </div>
                 {current && 'url' in current && (
-                    <div className="flex gap-2">
+                    <div className="flex gap-4 text-[0.8125rem] font-semibold text-accent-text">
                         <a
                             href={current.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex h-10 items-center rounded-full border border-line-strong px-4 text-sm font-medium hover:bg-surface-2"
+                            className="inline-flex h-10 items-center hover:underline"
                         >
                             Open ↗
                         </a>
                         <a
                             href={current.url}
                             download={filename}
-                            className="inline-flex h-10 items-center rounded-full border border-line-strong px-4 text-sm font-medium hover:bg-surface-2"
+                            className="inline-flex h-10 items-center hover:underline"
                         >
                             Download
                         </a>
@@ -66,7 +66,7 @@ function PdfPreview({ resumeId, versionId, filename, title }: PdfPreviewProps) {
                 )}
             </div>
 
-            <div className="h-[60vh] min-h-[20rem] overflow-hidden lg:h-[70vh] lg:min-h-[24rem] rounded-2xl border border-line bg-surface-2">
+            <div className="h-[60vh] min-h-[20rem] overflow-hidden lg:h-[70vh] lg:min-h-[24rem] rounded-[0.625rem] border border-line bg-surface-2">
                 {!current && (
                     <div className="flex h-full animate-pulse items-center justify-center text-muted">Loading preview…</div>
                 )}

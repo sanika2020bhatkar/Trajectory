@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import gsap from 'gsap'
 import { deleteApplication, getApplication, getHistory } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import ChangeStatusDialog from '../components/ChangeStatusDialog'
@@ -8,21 +9,29 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import HistoryTimeline from '../components/HistoryTimeline'
 import PdfPreview from '../components/PdfPreview'
-import StatusBadge from '../components/StatusBadge'
-import type { ApplicationDetail, ErrorResponse, HistoryEntry } from '../types/api'
-import {
-    EMPLOYMENT_TYPE_LABELS,
-    formatDate,
-    JOB_SOURCE_LABELS,
-    STATUS_LABELS,
-    WORK_MODE_LABELS,
-} from '../utils/labels'
+import { prefersReducedMotion } from '../motion/usePageEnter'
+import type { ApplicationDetail, ApplicationStatus, ErrorResponse, HistoryEntry } from '../types/api'
+import { EMPLOYMENT_TYPE_LABELS, JOB_SOURCE_LABELS, STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 
-const backLink = (
-    <Link to="/applications" className="inline-flex h-10 items-center self-start font-medium text-accent-text">
-        ← All applications
-    </Link>
-)
+// The main path of the progress bar (SRS 9.1). Not selected and Withdrawn are exits from it.
+const PATH: ApplicationStatus[] = ['SAVED', 'APPLIED', 'IN_PROGRESS', 'INTERVIEW', 'OFFER_RECEIVED', 'HIRED']
+const PATH_LABELS: Partial<Record<ApplicationStatus, string>> = { OFFER_RECEIVED: 'Offer' }
+
+const card = 'rounded-panel border border-line bg-surface'
+const outlineButton =
+    'inline-flex h-11 items-center rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2'
+
+// "2026-11-20" -> "Fri, 20 Nov 2026". Built from the parts so the time zone can't shift the day.
+function formatLongDate(isoDate: string): string {
+    const [year, month, day] = isoDate.split('-').map(Number)
+    return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    })
+}
 
 function ApplicationDetails() {
     const { id = '' } = useParams()
@@ -84,14 +93,14 @@ function ApplicationDetails() {
         // A bad id (like /applications/abc) is a 400, not a 404, but means the same thing here.
         const notFound = loadError.code === 'NOT_FOUND' || loadError.status === 400
         return (
-            <div className="flex flex-col gap-6">
-                {backLink}
+            <div className="flex flex-col gap-[1.375rem]">
+                <Breadcrumb />
                 <EmptyState
                     title={notFound ? 'Application not found' : 'Something went wrong'}
                     action={
                         <Link
                             to="/applications"
-                            className="inline-flex h-12 items-center rounded-full bg-button px-5 font-semibold text-on-button"
+                            className="inline-flex h-11 items-center rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                         >
                             Back to your applications
                         </Link>
@@ -108,135 +117,136 @@ function ApplicationDetails() {
     }
 
     const isFinished = application.allowedNextStatuses.length === 0
+    const style = STATUS_STYLE[application.status]
+    const subtitle = [
+        application.companyName,
+        application.location,
+        application.workMode && WORK_MODE_LABELS[application.workMode],
+    ]
+        .filter(Boolean)
+        .join(' · ')
 
     return (
-        <div className="flex flex-col gap-8">
-            {backLink}
+        <div className="flex flex-col gap-[1.375rem]">
+            <Breadcrumb company={application.companyName} />
 
-            {/* Header: company, job title, status and the three actions */}
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                <div className="flex min-w-0 flex-col gap-3">
-                    <p className="text-sm font-semibold tracking-widest text-muted uppercase">
-                        {application.companyName}
-                    </p>
-                    <h1 className="font-display text-[1.75rem] font-medium tracking-display break-words sm:text-[2rem]">
-                        {application.jobTitle}
-                    </h1>
-                    <div>
-                        <StatusBadge status={application.status} />
+            {/* Header: company square, job title and the actions */}
+            <header className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-4">
+                    <span
+                        aria-hidden="true"
+                        className={`flex size-14 shrink-0 items-center justify-center rounded-panel text-[1.375rem] font-bold ${style.soft} ${style.ink}`}
+                    >
+                        {application.companyName.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <h1 className="font-display text-[1.75rem] font-medium tracking-display break-words sm:text-[2rem]">
+                            {application.jobTitle}
+                        </h1>
+                        <span className="text-[0.9375rem] text-muted">{subtitle}</span>
                     </div>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                    {!isFinished && (
-                        <button
-                            type="button"
-                            onClick={() => setStatusOpen(true)}
-                            className="h-12 rounded-full bg-button px-5 font-semibold text-on-button"
-                        >
-                            Change status
-                        </button>
-                    )}
-                    <Link
-                        to={`/applications/${application.id}/edit`}
-                        className="inline-flex h-12 items-center rounded-full border border-line-strong px-5 font-medium"
-                    >
-                        Edit
-                    </Link>
+                <div className="flex flex-wrap gap-2">
                     <button
                         type="button"
                         onClick={() => {
                             setDeleteError(null)
                             setDeleteOpen(true)
                         }}
-                        className="h-12 rounded-full px-4 font-medium text-accent-text"
+                        className="inline-flex h-11 items-center rounded-[0.625rem] px-3 text-sm font-semibold text-accent-text hover:bg-accent-soft"
                     >
                         Delete
                     </button>
+                    <Link to={`/applications/${application.id}/edit`} className={outlineButton}>
+                        Edit
+                    </Link>
+                    {!isFinished && (
+                        <button
+                            type="button"
+                            onClick={() => setStatusOpen(true)}
+                            aria-haspopup="dialog"
+                            className="inline-flex h-11 items-center gap-2 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
+                        >
+                            Change status
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                        </button>
+                    )}
                 </div>
-            </div>
+            </header>
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                {/* Left: the facts about the job */}
-                <div className="flex flex-col gap-6">
-                    <Card title="Details">
-                        <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                            <Fact label="Location" value={application.location} />
-                            <Fact label="Work mode" value={application.workMode && WORK_MODE_LABELS[application.workMode]} />
-                            <Fact
-                                label="Employment type"
-                                value={application.employmentType && EMPLOYMENT_TYPE_LABELS[application.employmentType]}
-                            />
-                            <Fact label="Found via" value={application.jobSource && JOB_SOURCE_LABELS[application.jobSource]} />
-                            <Fact
-                                label="Date applied"
-                                value={application.applicationDate && formatDate(application.applicationDate)}
-                            />
-                            <Fact
-                                label="Job posting"
-                                value={
-                                    application.jobUrl && (
-                                        <a
-                                            href={application.jobUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="font-medium break-all text-accent-text underline underline-offset-4"
-                                        >
-                                            Open posting ↗
-                                        </a>
-                                    )
-                                }
-                            />
-                        </dl>
-                    </Card>
+            <Progress status={application.status} history={history} />
 
-                    <Card title="Resume sent">
-                        {application.resume ? (
-                            <PdfPreview
-                                resumeId={application.resume.resumeId}
-                                versionId={application.resume.versionId}
-                                filename={application.resume.originalFilename}
-                                title={`${application.resume.resumeName} · v${application.resume.versionNumber}`}
-                            />
-                        ) : application.status === 'SAVED' ? (
-                            <p className="text-muted">
-                                No resume yet. You'll choose the one you send when you move this to Applied.
+            <div className="grid items-start gap-[1.125rem] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                {/* Left: the facts, the history and the job description */}
+                <div className="flex min-w-0 flex-col gap-[1.125rem]">
+                    <section aria-label="Details" className={`${card} grid grid-cols-1 gap-[1.125rem] p-[1.375rem] sm:grid-cols-2`}>
+                        <Fact label="Applied on">
+                            {application.applicationDate && formatLongDate(application.applicationDate)}
+                        </Fact>
+                        <Fact label="Location">{application.location}</Fact>
+                        <Fact label="Work mode">{application.workMode && WORK_MODE_LABELS[application.workMode]}</Fact>
+                        <Fact label="Employment type">
+                            {application.employmentType && EMPLOYMENT_TYPE_LABELS[application.employmentType]}
+                        </Fact>
+                        <Fact label="Found via">{application.jobSource && JOB_SOURCE_LABELS[application.jobSource]}</Fact>
+                        <Fact label="Job posting">
+                            {application.jobUrl && (
+                                <a href={application.jobUrl} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">
+                                    Open link ↗
+                                </a>
+                            )}
+                        </Fact>
+                        <div className="flex flex-col gap-1 sm:col-span-2">
+                            <span className="text-[0.75rem] text-muted">Notes</span>
+                            <LongText text={application.notes} empty="No notes yet. Add some with Edit." />
+                        </div>
+                    </section>
+
+                    <section className={`${card} flex flex-col gap-4 p-[1.375rem]`}>
+                        <h2 className="text-base font-semibold">History</h2>
+                        <HistoryTimeline entries={history} />
+                        {isFinished && (
+                            <p className="rounded-[0.625rem] bg-surface-2 px-4 py-3 text-sm text-ink-soft">
+                                This journey is complete: <strong className="text-ink">{STATUS_LABELS[application.status]}</strong>{' '}
+                                is a final status, so it can't change any more.
                             </p>
-                        ) : (
-                            <div className="flex flex-col items-start gap-3">
-                                <p className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
-                                    The resume version used for this application was deleted.
-                                </p>
-                                <Link
-                                    to={`/applications/${application.id}/edit`}
-                                    className="font-semibold text-accent-text hover:underline"
-                                >
-                                    Choose the one you sent →
-                                </Link>
-                            </div>
                         )}
-                    </Card>
+                    </section>
 
-                    <Card title="Notes">
-                        <LongText text={application.notes} empty="No notes yet. Add some with Edit." />
-                    </Card>
-
-                    <Card title="Job description">
+                    <section className={`${card} flex flex-col gap-3 p-[1.375rem]`}>
+                        <h2 className="text-base font-semibold">Job description</h2>
                         <LongText text={application.jobDescription} empty="No job description saved." />
-                    </Card>
+                    </section>
                 </div>
 
-                {/* Right: the journey so far, drawn as a route */}
-                <section className="flex flex-col gap-6 self-start rounded-card bg-block p-6 text-on-block sm:p-8">
-                    <div className="flex flex-col gap-1">
-                        <h2 className="font-display text-2xl font-medium">Journey</h2>
-                        <p className="text-sm text-on-block-muted">Every status this application has passed through.</p>
-                    </div>
-                    <HistoryTimeline entries={history} />
-                    {isFinished && (
-                        <p className="rounded-2xl bg-on-block/10 px-4 py-3 text-sm">
-                            This journey is complete: <strong>{STATUS_LABELS[application.status]}</strong> is a final
-                            status, so it can't change any more.
+                {/* Right: the resume that was sent, with a preview */}
+                <section className={`${card} flex min-w-0 flex-col gap-3.5 p-[1.125rem]`}>
+                    <h2 className="text-base font-semibold">Resume sent</h2>
+                    {application.resume ? (
+                        <PdfPreview
+                            resumeId={application.resume.resumeId}
+                            versionId={application.resume.versionId}
+                            filename={application.resume.originalFilename}
+                            title={`${application.resume.resumeName} · v${application.resume.versionNumber}`}
+                        />
+                    ) : application.status === 'SAVED' ? (
+                        <p className="text-sm text-muted">
+                            No resume yet. You'll choose the one you send when you move this to Applied.
                         </p>
+                    ) : (
+                        <div className="flex flex-col items-start gap-3">
+                            <p className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
+                                The resume version used for this application was deleted.
+                            </p>
+                            <Link
+                                to={`/applications/${application.id}/edit`}
+                                className="text-sm font-semibold text-accent-text hover:underline"
+                            >
+                                Choose the one you sent →
+                            </Link>
+                        </div>
                     )}
                 </section>
             </div>
@@ -266,21 +276,89 @@ function ApplicationDetails() {
     )
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+// "Applications / Orbit Systems"
+function Breadcrumb({ company }: { company?: string }) {
     return (
-        <section className="flex flex-col gap-5 rounded-card bg-surface p-6 sm:p-8">
-            <h2 className="font-display text-xl font-medium">{title}</h2>
-            {children}
+        <nav aria-label="Breadcrumb" className="text-[0.8125rem] text-muted">
+            <Link to="/applications" className="text-accent-text hover:underline">
+                Applications
+            </Link>
+            {company && <> / {company}</>}
+        </nav>
+    )
+}
+
+// The progress bar: Saved → Hired, filled up to the current stage in the status's colour.
+// For Not selected or Withdrawn it shows how far the application got, and where it ended.
+function Progress({ status, history }: { status: ApplicationStatus; history: HistoryEntry[] }) {
+    const trackRef = useRef<HTMLDivElement>(null)
+    const exited = !PATH.includes(status)
+    // Where it left the path: the status it moved to Not selected / Withdrawn from.
+    const exitEntry = exited ? history.find((entry) => entry.toStatus === status) : undefined
+    const reached = exited ? (exitEntry?.fromStatus ?? 'SAVED') : status
+    const index = PATH.indexOf(reached)
+    const fill = status === 'HIRED' ? 1 : (index + 0.5) / PATH.length
+    const style = STATUS_STYLE[status]
+
+    // The bar fills from the left when the page opens and when the status changes.
+    useLayoutEffect(() => {
+        if (!trackRef.current || prefersReducedMotion()) return
+        const tween = gsap.from(trackRef.current, {
+            scaleX: 0,
+            transformOrigin: 'left',
+            duration: 1,
+            ease: 'power3.out',
+            delay: 0.25,
+            clearProps: 'transform',
+        })
+        return () => {
+            tween.progress(1).kill()
+        }
+    }, [status])
+
+    return (
+        <section aria-label="Progress" className={`${card} flex flex-col gap-3.5 px-[1.375rem] py-5`}>
+            <div className="relative h-1.5 rounded bg-line">
+                <div ref={trackRef} className={`absolute inset-y-0 left-0 rounded ${style.dot}`} style={{ width: `${fill * 100}%` }} />
+            </div>
+            <ol className="grid grid-cols-3 gap-1.5 text-center text-[0.75rem] sm:grid-cols-6">
+                {PATH.map((stage, i) => {
+                    const label = PATH_LABELS[stage] ?? STATUS_LABELS[stage]
+                    const isCurrent = !exited && stage === status
+                    return (
+                        <li
+                            key={stage}
+                            aria-current={isCurrent ? 'step' : undefined}
+                            className={
+                                isCurrent
+                                    ? `rounded-full py-[0.1875rem] font-semibold ring-1 ring-current ${style.soft} ${style.ink}`
+                                    : i <= index
+                                      ? `py-[0.1875rem] font-semibold ${style.ink}`
+                                      : 'py-[0.1875rem] text-muted'
+                            }
+                        >
+                            {label}
+                        </li>
+                    )
+                })}
+            </ol>
+            {exited && (
+                <p className="text-[0.8125rem] text-ink-soft">
+                    Ended as{' '}
+                    <span className={`rounded-full px-2 py-0.5 font-semibold ${style.soft} ${style.ink}`}>{STATUS_LABELS[status]}</span>{' '}
+                    after <strong className="font-semibold text-ink">{STATUS_LABELS[reached]}</strong>.
+                </p>
+            )}
         </section>
     )
 }
 
 // One label/value pair. Empty values show a dash so the grid stays tidy.
-function Fact({ label, value }: { label: string; value: ReactNode }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="flex min-w-0 flex-col gap-1">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="font-medium">{value || '—'}</dd>
+            <span className="text-[0.75rem] text-muted">{label}</span>
+            <span className="text-[0.9375rem] font-medium break-words">{children || '—'}</span>
         </div>
     )
 }
@@ -288,9 +366,9 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 // Keeps the user's line breaks (whitespace-pre-line).
 function LongText({ text, empty }: { text: string | null; empty: string }) {
     return text ? (
-        <p className="leading-relaxed break-words whitespace-pre-line">{text}</p>
+        <p className="text-sm leading-[1.55] break-words whitespace-pre-line text-ink-soft">{text}</p>
     ) : (
-        <p className="text-muted">{empty}</p>
+        <p className="text-sm text-muted">{empty}</p>
     )
 }
 

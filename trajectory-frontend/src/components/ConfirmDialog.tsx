@@ -40,16 +40,16 @@ function ConfirmDialog({
                 event.preventDefault()
                 onCancel()
             }}
-            className="m-auto w-[min(92vw,30rem)] rounded-card bg-surface p-0 text-ink backdrop:bg-black/50"
+            className="m-auto w-[min(92vw,30rem)] rounded-panel border border-line bg-surface p-0 text-ink backdrop:bg-black/50"
         >
-            <div className="flex flex-col gap-4 p-7">
-                <h2 className="font-display text-2xl font-medium">{title}</h2>
-                <div className="text-muted">{children}</div>
+            <div className="flex flex-col gap-3 p-6">
+                <h2 className="font-display text-[1.375rem] font-medium tracking-display">{title}</h2>
+                <div className="text-[0.9375rem] text-muted">{children}</div>
                 <div className="mt-2 flex flex-wrap justify-end gap-3">
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="h-12 rounded-full border border-line-strong px-5 font-medium"
+                        className="h-11 rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold"
                     >
                         {cancelLabel}
                     </button>
@@ -57,7 +57,7 @@ function ConfirmDialog({
                         type="button"
                         onClick={onConfirm}
                         disabled={busy}
-                        className="h-12 rounded-full bg-button px-5 font-semibold text-on-button disabled:opacity-60"
+                        className="h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button disabled:opacity-60"
                     >
                         {confirmLabel}
                     </button>

@@ -4,6 +4,7 @@ import { toErrorResponse } from '../api/client'
 import { listResumes, suggestedVersionId } from '../api/resumes'
 import type { ApplicationDetail, ApplicationStatus, Resume } from '../types/api'
 import { STATUS_LABELS, todayIso } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 import { inputClass } from './Field'
 import ResumePicker from './ResumePicker'
 
@@ -103,23 +104,23 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                 event.preventDefault()
                 onClose()
             }}
-            className={`m-auto max-h-[92vh] overflow-y-auto rounded-card bg-surface p-0 text-ink backdrop:bg-black/50 ${needsResume ? 'w-[min(92vw,38rem)]' : 'w-[min(92vw,32rem)]'}`}
+            className={`m-auto max-h-[92vh] overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink backdrop:bg-black/50 ${needsResume ? 'w-[min(92vw,38rem)]' : 'w-[min(92vw,32rem)]'}`}
         >
-            <div className="flex flex-col gap-5 p-7">
+            <div className="flex flex-col gap-[1.125rem] p-6">
                 <div className="flex flex-col gap-1">
-                    <h2 className="font-display text-2xl font-medium">Change status</h2>
-                    <p className="text-muted">
+                    <h2 className="font-display text-[1.375rem] font-medium tracking-display">Change status</h2>
+                    <p className="text-[0.9375rem] text-muted">
                         Currently <strong className="text-ink">{STATUS_LABELS[application.status]}</strong>. Where has it moved?
                     </p>
                 </div>
 
                 <fieldset className="flex flex-col gap-2">
-                    <legend className="mb-2 text-sm font-medium">New status</legend>
+                    <legend className="mb-2 text-[0.8125rem] font-semibold">New status</legend>
                     {application.allowedNextStatuses.map((option) => (
                         <label
                             key={option}
-                            className={`flex h-13 cursor-pointer items-center gap-3 rounded-2xl border px-4 font-medium ${
-                                status === option ? 'border-accent bg-accent-soft' : 'border-line-strong'
+                            className={`flex h-12 cursor-pointer items-center gap-3 rounded-[0.625rem] border px-4 text-[0.9375rem] font-medium ${
+                                status === option ? 'border-accent bg-accent-soft' : 'border-line-strong hover:bg-surface-2'
                             }`}
                         >
                             <input
@@ -133,13 +134,14 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                                 }}
                                 className="size-4 accent-[var(--accent)]"
                             />
+                            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_STYLE[option].dot}`} />
                             {STATUS_LABELS[option]}
                         </label>
                     ))}
                 </fieldset>
 
                 {needsDate && (
-                    <label className="flex flex-col gap-2 text-sm font-medium">
+                    <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
                         Date applied
                         <input
                             type="date"
@@ -154,11 +156,11 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                 {needsResume && (
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1">
-                            <span className="text-sm font-medium">Resume sent *</span>
-                            <span className="text-sm text-muted">The exact version is kept with this application.</span>
+                            <span className="text-[0.8125rem] font-semibold">Resume sent *</span>
+                            <span className="text-[0.8125rem] text-muted">The exact version is kept with this application.</span>
                         </div>
                         {resumes === null ? (
-                            <p className="text-muted">Loading your resumes…</p>
+                            <p className="text-sm text-muted">Loading your resumes…</p>
                         ) : (
                             <ResumePicker
                                 resumes={resumes}
@@ -180,7 +182,7 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                     </div>
                 )}
 
-                <label className="flex flex-col gap-2 text-sm font-medium">
+                <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
                     Note (optional)
                     <textarea
                         rows={3}
@@ -193,20 +195,20 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
                 </label>
 
                 {error && (
-                    <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                    <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                         {error}
                     </p>
                 )}
 
                 <div className="flex flex-wrap justify-end gap-3">
-                    <button type="button" onClick={onClose} className="h-12 rounded-full border border-line-strong px-5 font-medium">
+                    <button type="button" onClick={onClose} className="h-11 rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2">
                         Cancel
                     </button>
                     <button
                         type="button"
                         onClick={save}
                         disabled={saving}
-                        className="h-12 rounded-full bg-button px-5 font-semibold text-on-button disabled:opacity-60"
+                        className="h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button disabled:opacity-60"
                     >
                         {saving ? 'Saving…' : 'Save status'}
                     </button>
