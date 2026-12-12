@@ -5,10 +5,10 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { createApplication, getApplication, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import { listResumes, suggestedVersionId } from '../api/resumes'
+import Breadcrumb from '../components/Breadcrumb'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import Field, { inputClass } from '../components/Field'
-import PageHeader from '../components/PageHeader'
 import PdfPreview from '../components/PdfPreview'
 import ResumePicker from '../components/ResumePicker'
 import Select from '../components/Select'
@@ -98,10 +98,12 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
     }
 }
 
+const card = 'rounded-panel border border-line bg-surface'
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section className="flex flex-col gap-5 rounded-card bg-surface p-6 sm:p-8">
-            <h2 className="font-display text-xl font-medium">{title}</h2>
+        <section className={`${card} flex flex-col gap-4 p-[1.375rem]`}>
+            <h2 className="text-[0.9375rem] font-semibold">{title}</h2>
             {children}
         </section>
     )
@@ -225,16 +227,22 @@ function ApplicationForm() {
 
     if (loadError) {
         return (
-            <EmptyState
-                title="Couldn't open this application"
-                action={
-                    <Link to="/applications" className="font-semibold text-accent-text">
-                        ← Back to all applications
-                    </Link>
-                }
-            >
-                {loadError}
-            </EmptyState>
+            <div className="flex flex-col gap-[1.375rem]">
+                <Breadcrumb trail={[{ label: 'Applications', to: '/applications' }, { label: 'Edit' }]} />
+                <EmptyState
+                    title="Couldn't open this application"
+                    action={
+                        <Link
+                            to="/applications"
+                            className="inline-flex h-11 items-center rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
+                        >
+                            Back to your applications
+                        </Link>
+                    }
+                >
+                    {loadError}
+                </EmptyState>
+            </div>
         )
     }
 
@@ -242,198 +250,220 @@ function ApplicationForm() {
         return <p className="py-16 text-center text-muted">Loading the application…</p>
     }
 
+    const trail = isEdit && original
+        ? [
+              { label: 'Applications', to: '/applications' },
+              { label: original.companyName, to: `/applications/${original.id}` },
+              { label: 'Edit' },
+          ]
+        : [{ label: 'Applications', to: '/applications' }, { label: 'New' }]
+
     return (
-        <div className="flex flex-col gap-8">
-            <PageHeader
-                eyebrow={isEdit ? `${original?.companyName} · ${original?.jobTitle}` : 'New application'}
-                title={isEdit ? 'Edit application' : 'Add an application'}
-            >
-                {isEdit ? 'Update the details. The status is changed from the application page.' : 'Only company and job title are required. You can fill in the rest later.'}
-            </PageHeader>
+        <div className="flex flex-col gap-[1.375rem]">
+            <Breadcrumb trail={trail} />
+            <h1 className="font-display text-[1.875rem] font-medium tracking-display sm:text-[2.125rem]">
+                {isEdit ? 'Edit application' : 'New application'}
+            </h1>
 
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-w-0 flex-col gap-6">
-                {formError && (
-                    <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
-                        {formError}
-                    </p>
-                )}
+            {/* Wide screens: the form on the left, the resume card on the right (it stays in view).
+                Phones: the form, then the resume card, then the buttons, so the resume comes before "Add". */}
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+                <form
+                    id="application-form"
+                    onSubmit={handleSubmit(onSubmit)}
+                    noValidate
+                    className="flex min-w-0 flex-col gap-[1.125rem]"
+                >
+                    {formError && (
+                        <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
+                            {formError}
+                        </p>
+                    )}
 
-                <Section title="The job">
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <Field label="Company *" error={errors.companyName?.message}>
-                            <input
-                                className={inputClass}
-                                aria-invalid={errors.companyName ? true : undefined}
-                                {...register('companyName', {
-                                    validate: (v) => v.trim() !== '' || 'Company name is required.',
-                                    maxLength: { value: 150, message: 'Company name must be at most 150 characters.' },
-                                })}
-                            />
-                        </Field>
-                        <Field label="Job title *" error={errors.jobTitle?.message}>
-                            <input
-                                className={inputClass}
-                                aria-invalid={errors.jobTitle ? true : undefined}
-                                {...register('jobTitle', {
-                                    validate: (v) => v.trim() !== '' || 'Job title is required.',
-                                    maxLength: { value: 150, message: 'Job title must be at most 150 characters.' },
-                                })}
-                            />
-                        </Field>
-                    </div>
-                    <Field label="Job posting link" error={errors.jobUrl?.message}>
-                        <input
-                            type="url"
-                            placeholder="https://"
-                            className={inputClass}
-                            aria-invalid={errors.jobUrl ? true : undefined}
-                            {...register('jobUrl', {
-                                maxLength: { value: 2048, message: 'Job URL must be at most 2,048 characters.' },
-                                validate: (v) => v.trim() === '' || /^https?:\/\/\S+$/.test(v.trim()) || 'Must be a valid http or https URL.',
-                            })}
-                        />
-                    </Field>
-                    <Field label="Job description" error={errors.jobDescription?.message}>
-            <textarea
-                rows={5}
-                placeholder="Paste the job description here"
-                className={`${inputClass} h-auto py-3`}
-                aria-invalid={errors.jobDescription ? true : undefined}
-                {...register('jobDescription', {
-                    maxLength: { value: 20000, message: 'Job description must be at most 20,000 characters.' },
-                })}
-            />
-                    </Field>
-                </Section>
-
-                <Section title="Details">
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <Field label="Location" error={errors.location?.message}>
-                            <input
-                                placeholder="e.g. Pune"
-                                className={inputClass}
-                                aria-invalid={errors.location ? true : undefined}
-                                {...register('location', {
-                                    maxLength: { value: 150, message: 'Location must be at most 150 characters.' },
-                                })}
-                            />
-                        </Field>
-                        <Field label="Work mode">
-                            <Select {...register('workMode')}>
-                                <option value="">Not specified</option>
-                                {Object.entries(WORK_MODE_LABELS).map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                        <Field label="Where you found it">
-                            <Select {...register('jobSource')}>
-                                <option value="">Not specified</option>
-                                {Object.entries(JOB_SOURCE_LABELS).map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                        <Field label="Employment type">
-                            <Select {...register('employmentType')}>
-                                <option value="">Not specified</option>
-                                {Object.entries(EMPLOYMENT_TYPE_LABELS).map(([value, label]) => (
-                                    <option key={value} value={value}>
-                                        {label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                    </div>
-                </Section>
-
-                <Section title="Progress">
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        {isEdit && original ? (
-                            <div className="flex flex-col gap-2 text-sm font-medium">
-                                Status
-                                <div className="flex h-13 items-center">
-                                    <StatusBadge status={original.status} />
-                                </div>
-                            </div>
-                        ) : (
-                            <Field label="Status">
-                                <Select
-                                    {...register('status', {
-                                        deps: ['applicationDate', 'resumeVersionId'],
-                                        // A suggested resume only makes sense once you've applied:
-                                        // clear it for Saved, bring it back when you switch away again.
-                                        onChange: (event) => {
-                                            const current = getValues('resumeVersionId')
-                                            if (event.target.value === 'SAVED' && current === autoVersionId) {
-                                                setValue('resumeVersionId', null)
-                                            } else if (event.target.value !== 'SAVED' && current === null) {
-                                                setValue('resumeVersionId', autoVersionId)
-                                            }
-                                        },
+                    <Section title="The job">
+                        <div className="grid gap-3.5 sm:grid-cols-2">
+                            <Field label="Company *" error={errors.companyName?.message}>
+                                <input
+                                    className={inputClass}
+                                    aria-invalid={errors.companyName ? true : undefined}
+                                    {...register('companyName', {
+                                        validate: (v) => v.trim() !== '' || 'Company name is required.',
+                                        maxLength: { value: 150, message: 'Company name must be at most 150 characters.' },
                                     })}
-                                >
-                                    {STATUSES.map((status) => (
-                                        <option key={status} value={status}>
-                                            {STATUS_LABELS[status]}
+                                />
+                            </Field>
+                            <Field label="Job title *" error={errors.jobTitle?.message}>
+                                <input
+                                    className={inputClass}
+                                    aria-invalid={errors.jobTitle ? true : undefined}
+                                    {...register('jobTitle', {
+                                        validate: (v) => v.trim() !== '' || 'Job title is required.',
+                                        maxLength: { value: 150, message: 'Job title must be at most 150 characters.' },
+                                    })}
+                                />
+                            </Field>
+                        </div>
+                        <Field label="Job posting link" error={errors.jobUrl?.message}>
+                            <input
+                                type="url"
+                                placeholder="https://"
+                                className={inputClass}
+                                aria-invalid={errors.jobUrl ? true : undefined}
+                                {...register('jobUrl', {
+                                    maxLength: { value: 2048, message: 'Job URL must be at most 2,048 characters.' },
+                                    validate: (v) => v.trim() === '' || /^https?:\/\/\S+$/.test(v.trim()) || 'Must be a valid http or https URL.',
+                                })}
+                            />
+                        </Field>
+                        <Field label="Job description" error={errors.jobDescription?.message}>
+                            <textarea
+                                rows={4}
+                                placeholder="Paste the job description so you have it later"
+                                className={`${inputClass} h-auto py-2.5 leading-normal`}
+                                aria-invalid={errors.jobDescription ? true : undefined}
+                                {...register('jobDescription', {
+                                    maxLength: { value: 20000, message: 'Job description must be at most 20,000 characters.' },
+                                })}
+                            />
+                        </Field>
+                    </Section>
+
+                    <Section title="Details">
+                        <div className="grid gap-3.5 sm:grid-cols-2">
+                            <Field label="Location" error={errors.location?.message}>
+                                <input
+                                    placeholder="e.g. Pune"
+                                    className={inputClass}
+                                    aria-invalid={errors.location ? true : undefined}
+                                    {...register('location', {
+                                        maxLength: { value: 150, message: 'Location must be at most 150 characters.' },
+                                    })}
+                                />
+                            </Field>
+                            <Field label="Work mode">
+                                <Select {...register('workMode')}>
+                                    <option value="">Not specified</option>
+                                    {Object.entries(WORK_MODE_LABELS).map(([value, label]) => (
+                                        <option key={value} value={value}>
+                                            {label}
                                         </option>
                                     ))}
                                 </Select>
                             </Field>
-                        )}
-                        <Field label="Date applied" error={errors.applicationDate?.message}>
-                            <input
-                                type="date"
-                                max={todayIso()}
-                                className={inputClass}
-                                aria-invalid={errors.applicationDate ? true : undefined}
-                                {...register('applicationDate', {
-                                    validate: (value) => {
-                                        if (!value && statusForDateRule() !== 'SAVED') {
-                                            return 'Application date is required unless the status is Saved.'
-                                        }
-                                        if (value && value > todayIso()) {
-                                            return "Application date can't be in the future."
-                                        }
-                                        return true
-                                    },
+                            <Field label="Employment type">
+                                <Select {...register('employmentType')}>
+                                    <option value="">Not specified</option>
+                                    {Object.entries(EMPLOYMENT_TYPE_LABELS).map(([value, label]) => (
+                                        <option key={value} value={value}>
+                                            {label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field label="Where you found it">
+                                <Select {...register('jobSource')}>
+                                    <option value="">Not specified</option>
+                                    {Object.entries(JOB_SOURCE_LABELS).map(([value, label]) => (
+                                        <option key={value} value={value}>
+                                            {label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                        </div>
+                    </Section>
+
+                    <Section title="Status">
+                        <div className="grid gap-3.5 sm:grid-cols-2">
+                            {isEdit && original ? (
+                                <div className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
+                                    Status
+                                    <div className="flex h-11 items-center">
+                                        <StatusBadge status={original.status} />
+                                    </div>
+                                    <span className="font-normal text-muted">Change it from the application page.</span>
+                                </div>
+                            ) : (
+                                <Field label="Status">
+                                    <Select
+                                        {...register('status', {
+                                            deps: ['applicationDate', 'resumeVersionId'],
+                                            // A suggested resume only makes sense once you've applied:
+                                            // clear it for Saved, bring it back when you switch away again.
+                                            onChange: (event) => {
+                                                const current = getValues('resumeVersionId')
+                                                if (event.target.value === 'SAVED' && current === autoVersionId) {
+                                                    setValue('resumeVersionId', null)
+                                                } else if (event.target.value !== 'SAVED' && current === null) {
+                                                    setValue('resumeVersionId', autoVersionId)
+                                                }
+                                            },
+                                        })}
+                                    >
+                                        {STATUSES.map((status) => (
+                                            <option key={status} value={status}>
+                                                {STATUS_LABELS[status]}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </Field>
+                            )}
+                            <Field label="Date applied" error={errors.applicationDate?.message}>
+                                <input
+                                    type="date"
+                                    max={todayIso()}
+                                    className={inputClass}
+                                    aria-invalid={errors.applicationDate ? true : undefined}
+                                    {...register('applicationDate', {
+                                        validate: (value) => {
+                                            if (!value && statusForDateRule() !== 'SAVED') {
+                                                return 'Application date is required unless the status is Saved.'
+                                            }
+                                            if (value && value > todayIso()) {
+                                                return "Application date can't be in the future."
+                                            }
+                                            return true
+                                        },
+                                    })}
+                                />
+                            </Field>
+                        </div>
+                        <Field label="Notes" error={errors.notes?.message}>
+                            <textarea
+                                rows={3}
+                                placeholder="Anything to remember: referrer, rounds, salary range"
+                                className={`${inputClass} h-auto py-2.5 leading-normal`}
+                                aria-invalid={errors.notes ? true : undefined}
+                                {...register('notes', {
+                                    maxLength: { value: 5000, message: 'Notes must be at most 5,000 characters.' },
                                 })}
                             />
                         </Field>
-                    </div>
-                    <Field label="Notes" error={errors.notes?.message}>
-            <textarea
-                rows={4}
-                placeholder="Referrals, contacts, what to prepare…"
-                className={`${inputClass} h-auto py-3`}
-                aria-invalid={errors.notes ? true : undefined}
-                {...register('notes', {
-                    maxLength: { value: 5000, message: 'Notes must be at most 5,000 characters.' },
-                })}
-            />
-                    </Field>
-                </Section>
+                    </Section>
+                </form>
 
-                <Section title="Resume sent">
-                    <p className="-mt-2 text-muted">
-                        {resumeRequired
-                            ? 'Which resume did you send? Applications keep this exact version, even after you upload newer ones.'
-                            : 'Optional for saved jobs. You can choose it when you apply.'}
-                    </p>
+                {/* The resume that was sent, with its preview (FR-RES-08, FR-RES-09). */}
+                <aside
+                    aria-label="Resume sent"
+                    className={`${card} flex min-w-0 flex-col gap-3.5 p-[1.125rem] lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1`}
+                >
+                    <div className="flex flex-col gap-1">
+                        <h2 className="text-[0.9375rem] font-semibold">Resume sent{resumeRequired && ' *'}</h2>
+                        <span className="text-[0.8125rem] text-muted">
+                            {resumeRequired
+                                ? 'Applications keep this exact version, even after you upload newer ones.'
+                                : 'Optional for saved jobs. You can choose it when you apply.'}
+                        </span>
+                    </div>
                     {resumeWasDeleted && (
-                        <p className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                        <p className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                             The resume version used for this application was deleted. Choose the one you sent.
                         </p>
                     )}
                     {resumesError ? (
-                        <p className="font-medium text-accent-text">{resumesError}</p>
+                        <p className="text-sm font-medium text-accent-text">{resumesError}</p>
                     ) : !resumes ? (
-                        <p className="text-muted">Loading your resumes…</p>
+                        <p className="text-sm text-muted">Loading your resumes…</p>
                     ) : (
                         <Controller
                             name="resumeVersionId"
@@ -462,48 +492,46 @@ function ApplicationForm() {
                             )}
                         />
                     )}
-                    {/* Phones and narrow windows: the preview can't sit beside the form, so it opens here. */}
-                    {preview && (
-                        <div className="flex flex-col gap-4 lg:hidden">
+
+                    {/* Wide screens: the preview is always shown. Phones: it opens on request. */}
+                    {preview ? (
+                        <>
                             <button
                                 type="button"
                                 onClick={() => setShowMobilePreview((open) => !open)}
                                 aria-expanded={showMobilePreview}
-                                className="inline-flex h-11 items-center self-start rounded-full border border-line-strong px-5 font-medium"
+                                className="inline-flex h-10 items-center self-start rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2 lg:hidden"
                             >
                                 {showMobilePreview ? 'Hide preview' : 'Show preview'}
                             </button>
-                            {showMobilePreview && preview}
+                            <div className={showMobilePreview ? '' : 'hidden lg:block'}>{preview}</div>
+                        </>
+                    ) : (
+                        <div className="hidden h-[26.25rem] flex-col items-center justify-center gap-1.5 rounded-[0.625rem] bg-surface-2 px-6 text-center lg:flex">
+                            <p className="text-[0.9375rem] font-semibold">Resume preview</p>
+                            <p className="text-[0.8125rem] text-muted">
+                                Choose the resume you sent, and it appears here so you can check it's the right one.
+                            </p>
                         </div>
                     )}
-                </Section>
+                </aside>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 lg:col-start-1">
                     <button
                         type="submit"
+                        form="application-form"
                         disabled={isSubmitting}
-                        className="h-13 rounded-full bg-button px-7 font-semibold text-on-button disabled:opacity-60"
+                        className="h-[2.875rem] rounded-[0.625rem] bg-button px-[1.375rem] text-[0.9375rem] font-semibold text-on-button disabled:opacity-60"
                     >
                         {isSubmitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add application'}
                     </button>
                     <Link
                         to={isEdit ? `/applications/${id}` : '/applications'}
-                        className="inline-flex h-13 items-center rounded-full px-5 font-medium text-muted hover:text-ink"
+                        className="inline-flex h-[2.875rem] items-center rounded-[0.625rem] border border-line-strong bg-surface px-[1.125rem] text-[0.9375rem] font-semibold hover:bg-surface-2"
                     >
                         Cancel
                     </Link>
                 </div>
-            </form>
-
-                {/* Wide screens: the chosen resume stays in view beside the form (FR-RES-09). */}
-                <aside className="hidden rounded-card bg-surface p-6 lg:sticky lg:top-6 lg:block" aria-label="Resume preview">
-                    {preview ?? (
-                        <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center text-muted">
-                            <p className="font-display text-xl font-medium text-ink">Resume preview</p>
-                            <p>Choose the resume you sent, and it appears here so you can check it's the right one.</p>
-                        </div>
-                    )}
-                </aside>
             </div>
 
             <ConfirmDialog

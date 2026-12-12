@@ -39,21 +39,21 @@ function ResumePicker({ resumes, versionId, onChange, onUploaded, required, erro
     const canAddVersion = selectedResume !== undefined && selectedResume.versions.length < MAX_VERSIONS
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3.5">
             {resumes.length === 0 ? (
-                <div className="flex flex-col items-start gap-3 rounded-2xl border-2 border-dashed border-line-strong p-5">
-                    <p className="text-muted">You haven't uploaded a resume yet. Upload the one you sent, and it's saved to your Resumes page too.</p>
+                <div className="flex flex-col items-start gap-3 rounded-[0.625rem] border-2 border-dashed border-line-strong p-5">
+                    <p className="text-sm text-muted">You haven't uploaded a resume yet. Upload the one you sent, and it's saved to your Resumes page too.</p>
                     <button
                         type="button"
                         onClick={() => setUploadMode({ kind: 'create' })}
-                        className="h-11 rounded-full bg-button px-5 font-semibold text-on-button"
+                        className="h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                     >
                         + Upload a resume
                     </button>
                 </div>
             ) : (
-                <div className="grid gap-5 sm:grid-cols-2">
-                    <label className="flex flex-col gap-2 text-sm font-medium">
+                <div className="grid grid-cols-2 gap-2.5">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-[0.8125rem] font-semibold">
                         Resume {required && '*'}
                         <Select
                             value={selectedResume ? String(selectedResume.id) : ''}
@@ -68,7 +68,7 @@ function ResumePicker({ resumes, versionId, onChange, onUploaded, required, erro
                             ))}
                         </Select>
                     </label>
-                    <label className="flex flex-col gap-2 text-sm font-medium">
+                    <label className="flex min-w-0 flex-col gap-1.5 text-[0.8125rem] font-semibold">
                         Version
                         <Select
                             value={versionId ?? ''}
@@ -87,11 +87,11 @@ function ResumePicker({ resumes, versionId, onChange, onUploaded, required, erro
                 </div>
             )}
 
-            {error && <span className="text-sm font-medium text-accent-text">{error}</span>}
-            {!error && hint && <span className="text-sm text-muted">{hint}</span>}
+            {error && <span className="text-[0.8125rem] font-medium text-accent-text">{error}</span>}
+            {!error && hint && <span className="text-[0.8125rem] text-muted">{hint}</span>}
 
             {resumes.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.8125rem]">
                     <span className="text-muted">Sent something new?</span>
                     {selectedResume && canAddVersion && (
                         <button

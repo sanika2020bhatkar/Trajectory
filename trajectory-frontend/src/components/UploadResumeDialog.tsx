@@ -105,14 +105,14 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
                 event.preventDefault()
                 onClose()
             }}
-            className="m-auto w-[min(92vw,32rem)] rounded-card bg-surface p-0 text-ink backdrop:bg-black/50"
+            className="m-auto w-[min(92vw,32rem)] rounded-panel border border-line bg-surface p-0 text-ink backdrop:bg-black/50"
         >
-            <div className="flex flex-col gap-5 p-7">
+            <div className="flex flex-col gap-[1.125rem] p-6">
                 <div className="flex flex-col gap-1">
-                    <h2 className="font-display text-2xl font-medium">
+                    <h2 className="font-display text-[1.375rem] font-medium tracking-display">
                         {isCreate ? 'New resume' : `New version of ${mode.resume.name}`}
                     </h2>
-                    <p className="text-muted">
+                    <p className="text-[0.9375rem] text-muted">
                         {isCreate
                             ? 'Name it after the kind of role it targets. You can add newer versions later.'
                             : 'Older versions are kept, so applications still show the one you sent.'}
@@ -120,13 +120,13 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
                 </div>
 
                 {formError && (
-                    <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                    <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                         {formError}
                     </p>
                 )}
 
                 {isCreate && (
-                    <label className="flex flex-col gap-2 text-sm font-medium">
+                    <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
                         Resume name
                         <input
                             value={name}
@@ -143,7 +143,7 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
                     </label>
                 )}
 
-                <div className="flex flex-col gap-2 text-sm font-medium">
+                <div className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
                     <span>{isCreate ? 'PDF file (version 1)' : 'PDF file'}</span>
                     <label
                         onDragOver={(event) => {
@@ -152,7 +152,7 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
                         }}
                         onDragLeave={() => setDragging(false)}
                         onDrop={handleDrop}
-                        className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-5 py-7 text-center transition-colors ${
+                        className={`flex cursor-pointer flex-col items-center gap-2 rounded-[0.625rem] border-2 border-dashed px-5 py-7 text-sm text-center transition-colors ${
                             dragging ? 'border-accent bg-accent-soft' : fileError ? 'border-accent' : 'border-line-strong hover:bg-surface-2'
                         }`}
                     >
@@ -183,14 +183,14 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
                 </div>
 
                 <div className="flex flex-wrap justify-end gap-3">
-                    <button type="button" onClick={onClose} className="h-12 rounded-full border border-line-strong px-5 font-medium">
+                    <button type="button" onClick={onClose} className="h-11 rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2">
                         Cancel
                     </button>
                     <button
                         type="button"
                         onClick={save}
                         disabled={saving}
-                        className="h-12 rounded-full bg-button px-5 font-semibold text-on-button disabled:opacity-60"
+                        className="h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button disabled:opacity-60"
                     >
                         {saving ? 'Uploading…' : isCreate ? 'Create resume' : 'Upload version'}
                     </button>

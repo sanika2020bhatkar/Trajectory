@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import gsap from 'gsap'
 import { deleteApplication, getApplication, getHistory } from '../api/applications'
 import { toErrorResponse } from '../api/client'
+import Breadcrumb from '../components/Breadcrumb'
 import ChangeStatusDialog from '../components/ChangeStatusDialog'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
@@ -94,7 +95,7 @@ function ApplicationDetails() {
         const notFound = loadError.code === 'NOT_FOUND' || loadError.status === 400
         return (
             <div className="flex flex-col gap-[1.375rem]">
-                <Breadcrumb />
+                <Breadcrumb trail={[{ label: 'Applications', to: '/applications' }]} />
                 <EmptyState
                     title={notFound ? 'Application not found' : 'Something went wrong'}
                     action={
@@ -128,7 +129,7 @@ function ApplicationDetails() {
 
     return (
         <div className="flex flex-col gap-[1.375rem]">
-            <Breadcrumb company={application.companyName} />
+            <Breadcrumb trail={[{ label: 'Applications', to: '/applications' }, { label: application.companyName }]} />
 
             {/* Header: company square, job title and the actions */}
             <header className="flex flex-wrap items-center justify-between gap-4">
@@ -273,18 +274,6 @@ function ApplicationDetails() {
                 {deleteError && <p className="mt-3 font-medium text-accent-text">{deleteError}</p>}
             </ConfirmDialog>
         </div>
-    )
-}
-
-// "Applications / Orbit Systems"
-function Breadcrumb({ company }: { company?: string }) {
-    return (
-        <nav aria-label="Breadcrumb" className="text-[0.8125rem] text-muted">
-            <Link to="/applications" className="text-accent-text hover:underline">
-                Applications
-            </Link>
-            {company && <> / {company}</>}
-        </nav>
     )
 }
 

@@ -108,8 +108,8 @@ The redesign of what already exists, plus animations. No new features or backend
 | D5 | Dashboard redesign (four totals, pipeline columns, applications per week, recent activity) | Done |
 | D6 | Applications list redesign (status chips with counts, table, page numbers); sidebar search (Ctrl K), counts and Pipeline shortcuts | Done |
 | D7 | Application details redesign (breadcrumb, progress bar that fills in, facts, history newest first, "Resume sent" card) and the Change status and Delete dialogs | Done |
-| D8 | Add/Edit form and Resumes page redesign | Next |
-| D9 | Log in and register, final animation and dark mode pass, merge and go live | |
+| D8 | Add/Edit form (resume card with preview on the right) and Resumes page (one open resume card with its versions, a ⋯ menu for Rename and Delete); shared `Breadcrumb`; `PageHeader` removed; `color-scheme` set so the date picker icon, scrollbars and dropdown lists follow the theme | Done |
+| D9 | Log in and register, final animation and dark mode pass, merge and go live | Next |
 
 v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Fonts and sizes follow the designs: Fraunces headings at weight 500 with letter-spacing -0.02em (`tracking-display`), Inter for everything else at the designs' sizes (labels 13 px semibold, inputs 44 px tall with 15 px text and 10 px corners), and the designs' logo (a rounded badge with a rising line and "Trajectory" in Inter bold; orange badge on dark panels). Every size is written in rem (design px / 16), and `html { font-size: 87.5% }` in `index.css` scales the whole app to 87.5% of the designs, at Sanika's request; that one number is the app's zoom. Pages fill the whole width beside the sidebar (up to 120rem, then centred), not the designs' 1180 px artboard width, at Sanika's request.
 

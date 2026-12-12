@@ -4,7 +4,6 @@ import { deleteResume, deleteResumeVersion, listResumes, MAX_RESUMES, MAX_VERSIO
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import { inputClass } from '../components/Field'
-import PageHeader from '../components/PageHeader'
 import PdfPreview from '../components/PdfPreview'
 import UploadResumeDialog from '../components/UploadResumeDialog'
 import type { UploadMode } from '../components/UploadResumeDialog'
@@ -17,8 +16,33 @@ type PendingDelete =
     | { kind: 'resume'; resume: Resume }
     | { kind: 'version'; resume: Resume; version: ResumeVersion }
 
+const card = 'rounded-panel bg-surface'
+const primaryButton =
+    'inline-flex h-11 items-center gap-2 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button disabled:opacity-50'
 const secondaryButton =
-    'inline-flex h-10 items-center rounded-full border border-line-strong px-4 text-sm font-medium hover:bg-surface-2 disabled:opacity-50'
+    'inline-flex h-10 items-center rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50'
+
+// Each resume gets its own colour for its icon, picked from its id so it never changes.
+// Full class names on purpose: Tailwind only finds classes written out in full.
+const ICON_COLOURS = [
+    'bg-accent-soft text-accent-text',
+    'bg-violet-soft text-violet-ink',
+    'bg-blue-soft text-blue-ink',
+    'bg-green-soft text-green-ink',
+    'bg-amber-soft text-amber-ink',
+]
+
+function timesUsed(resume: Resume): number {
+    return resume.versions.reduce((sum, v) => sum + v.applicationCount, 0)
+}
+
+function UploadIcon() {
+    return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="size-4">
+            <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+        </svg>
+    )
+}
 
 function Resumes() {
     const [resumes, setResumes] = useState<Resume[] | null>(null)
@@ -28,7 +52,7 @@ function Resumes() {
     const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
     const [deleting, setDeleting] = useState(false)
     const [actionError, setActionError] = useState<string | null>(null)
-    const previewRef = useRef<HTMLDivElement>(null)
+    const previewRef = useRef<HTMLElement>(null)
 
     useEffect(() => {
         let ignore = false
@@ -80,10 +104,12 @@ function Resumes() {
                 await deleteResumeVersion(pendingDelete.resume.id, pendingDelete.version.id)
             }
             const data = await reload()
-            // If the preview showed something that no longer exists, show the first resume instead.
+            // If the preview showed something that no longer exists, show the same resume's
+            // newest version, or else the first resume.
             const stillThere = data.some((r) => r.versions.some((v) => v.id === selected?.versionId))
             if (!stillThere) {
-                setSelected(data[0]?.versions[0] ? { resumeId: data[0].id, versionId: data[0].versions[0].id } : null)
+                const next = data.find((r) => r.id === selected?.resumeId) ?? data[0]
+                setSelected(next?.versions[0] ? { resumeId: next.id, versionId: next.versions[0].id } : null)
             }
             setPendingDelete(null)
         } catch (err) {
@@ -93,10 +119,10 @@ function Resumes() {
         }
     }
 
-    const selectVersion = (resume: Resume, version: ResumeVersion) => {
+    const selectVersion = (resume: Resume, version: ResumeVersion, scroll: boolean) => {
         setSelected({ resumeId: resume.id, versionId: version.id })
         // On narrow screens the preview sits below the list, so bring it into view.
-        if (window.matchMedia('(max-width: 1023px)').matches) {
+        if (scroll && window.matchMedia('(max-width: 1023px)').matches) {
             previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
     }
@@ -113,28 +139,26 @@ function Resumes() {
     const selectedVersion = selectedResume?.versions.find((v) => v.id === selected?.versionId)
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-                <PageHeader eyebrow="Resumes" title="Your resumes">
-                    Keep every version, and link the exact one you sent to each application.
-                </PageHeader>
-                <div className="flex flex-col items-start gap-2 sm:items-end">
-                    <button
-                        type="button"
-                        onClick={() => setUploadMode({ kind: 'create' })}
-                        disabled={atLimit}
-                        className="inline-flex h-13 items-center rounded-full bg-button px-6 font-semibold text-on-button disabled:opacity-50"
-                    >
-                        + New resume
-                    </button>
-                    <span className="text-sm text-muted">
-                        {atLimit ? 'You have 10 resumes. Delete one to add another.' : `${resumes.length} of ${MAX_RESUMES} resumes`}
-                    </span>
+        <div className="flex flex-col gap-[1.375rem]">
+            <header className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-col gap-1.5">
+                    <h1 className="font-display text-[2rem] font-medium tracking-display sm:text-[2.25rem]">Resumes</h1>
+                    <p className="text-[0.9375rem] text-muted">
+                        {atLimit
+                            ? `${MAX_RESUMES} of ${MAX_RESUMES} resumes · delete one to add another`
+                            : `${resumes.length} of ${MAX_RESUMES} resumes · PDF, up to 2 MB`}
+                    </p>
                 </div>
-            </div>
+                {resumes.length > 0 && (
+                    <button type="button" onClick={() => setUploadMode({ kind: 'create' })} disabled={atLimit} className={primaryButton}>
+                        <UploadIcon />
+                        Upload resume
+                    </button>
+                )}
+            </header>
 
             {actionError && (
-                <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                     {actionError}
                 </p>
             )}
@@ -143,12 +167,9 @@ function Resumes() {
                 <EmptyState
                     title="No resumes yet"
                     action={
-                        <button
-                            type="button"
-                            onClick={() => setUploadMode({ kind: 'create' })}
-                            className="inline-flex h-12 items-center rounded-full bg-button px-6 font-semibold text-on-button"
-                        >
-                            + Upload your first resume
+                        <button type="button" onClick={() => setUploadMode({ kind: 'create' })} className={primaryButton}>
+                            <UploadIcon />
+                            Upload your first resume
                         </button>
                     }
                 >
@@ -156,14 +177,16 @@ function Resumes() {
                     ones stay safe.
                 </EmptyState>
             ) : (
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-                    <ul className="flex flex-col gap-5">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                    <ul className="flex min-w-0 flex-col gap-3">
                         {resumes.map((resume) => (
                             <ResumeCard
                                 key={resume.id}
                                 resume={resume}
+                                open={resume.id === selected?.resumeId}
                                 selectedVersionId={selected?.versionId ?? null}
-                                onSelect={(version) => selectVersion(resume, version)}
+                                onOpen={() => selectVersion(resume, resume.versions[0], false)}
+                                onSelect={(version) => selectVersion(resume, version, true)}
                                 onNewVersion={() => setUploadMode({ kind: 'version', resume })}
                                 onRenamed={upsert}
                                 onDeleteResume={() => setPendingDelete({ kind: 'resume', resume })}
@@ -172,7 +195,11 @@ function Resumes() {
                         ))}
                     </ul>
 
-                    <div ref={previewRef} className="scroll-mt-6 rounded-card bg-surface p-5 sm:p-6 lg:sticky lg:top-6">
+                    <section
+                        ref={previewRef}
+                        aria-label="Resume preview"
+                        className={`${card} min-w-0 scroll-mt-6 border border-line p-[1.125rem] lg:sticky lg:top-6`}
+                    >
                         {selectedResume && selectedVersion ? (
                             <PdfPreview
                                 resumeId={selectedResume.id}
@@ -181,9 +208,9 @@ function Resumes() {
                                 title={`${selectedResume.name} · v${selectedVersion.versionNumber}`}
                             />
                         ) : (
-                            <p className="py-16 text-center text-muted">Choose a version to preview it here.</p>
+                            <p className="py-16 text-center text-sm text-muted">Choose a resume to preview it here.</p>
                         )}
-                    </div>
+                    </section>
                 </div>
             )}
 
@@ -252,7 +279,9 @@ function DeleteMessage({ pending }: { pending: PendingDelete }) {
 
 type ResumeCardProps = {
     resume: Resume
+    open: boolean
     selectedVersionId: number | null
+    onOpen: () => void
     onSelect: (version: ResumeVersion) => void
     onNewVersion: () => void
     onRenamed: (resume: Resume) => void
@@ -260,9 +289,13 @@ type ResumeCardProps = {
     onDeleteVersion: (version: ResumeVersion) => void
 }
 
+// One resume. Closed: a single row you click to open it. Open (the one being previewed):
+// an orange border, its versions, "Upload new version", and a ⋯ menu with Rename and Delete.
 function ResumeCard({
     resume,
+    open,
     selectedVersionId,
+    onOpen,
     onSelect,
     onNewVersion,
     onRenamed,
@@ -275,6 +308,20 @@ function ResumeCard({
     const [savingName, setSavingName] = useState(false)
 
     const versionLimit = resume.versions.length >= MAX_VERSIONS
+    const summary = `${plural(resume.versions.length, 'version')} · ${
+        timesUsed(resume) > 0 ? `used for ${plural(timesUsed(resume), 'application')}` : 'not used yet'
+    }`
+
+    const icon = (
+        <span
+            aria-hidden="true"
+            className={`flex size-10 shrink-0 items-center justify-center rounded-[0.625rem] ${ICON_COLOURS[resume.id % ICON_COLOURS.length]}`}
+        >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" className="size-5">
+                <path d="M6 2h9l5 5v15H6ZM14 2v6h6" />
+            </svg>
+        </span>
+    )
 
     const saveName = async () => {
         const name = draftName.trim()
@@ -294,132 +341,125 @@ function ResumeCard({
         }
     }
 
-    return (
-        <li className="flex flex-col gap-4 rounded-card bg-surface p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                {renaming ? (
-                    <form
-                        className="flex w-full flex-col gap-2"
-                        onSubmit={(event) => {
-                            event.preventDefault()
-                            void saveName()
-                        }}
-                    >
-                        <label className="flex flex-col gap-2 text-sm font-medium">
-                            Resume name
-                            <input
-                                autoFocus
-                                value={draftName}
-                                maxLength={100}
-                                onChange={(event) => {
-                                    setDraftName(event.target.value)
-                                    setRenameError(null)
-                                }}
-                                aria-invalid={renameError ? true : undefined}
-                                className={inputClass}
-                            />
-                        </label>
-                        {renameError && <span className="text-sm font-medium text-accent-text">{renameError}</span>}
-                        <div className="flex gap-2">
-                            <button
-                                type="submit"
-                                disabled={savingName}
-                                className="h-10 rounded-full bg-button px-4 text-sm font-semibold text-on-button disabled:opacity-60"
-                            >
-                                {savingName ? 'Saving…' : 'Save'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setRenaming(false)
-                                    setDraftName(resume.name)
-                                    setRenameError(null)
-                                }}
-                                className={secondaryButton}
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                ) : (
-                    <>
-                        <div className="flex min-w-0 flex-col gap-1">
-                            <h2 className="font-display text-xl font-medium break-words">{resume.name}</h2>
-                            <p className="text-sm text-muted">
-                                {plural(resume.versions.length, 'version')} · created {formatShortDate(resume.createdAt)}
-                            </p>
-                        </div>
-                        <div className="flex gap-1">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setDraftName(resume.name)
-                                    setRenaming(true)
-                                }}
-                                className="h-9 rounded-full px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-ink"
-                            >
-                                Rename
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onDeleteResume}
-                                className="h-9 rounded-full px-3 text-sm font-medium text-accent-text hover:bg-accent-soft"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </>
-                )}
-            </div>
+    if (!open) {
+        return (
+            <li>
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    aria-expanded={false}
+                    className={`${card} flex w-full items-center gap-3 border border-line p-[1.125rem] text-left transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
+                >
+                    {icon}
+                    <span className="flex min-w-0 flex-col">
+                        <span className="text-base font-semibold break-words">{resume.name}</span>
+                        <span className="text-[0.8125rem] text-muted">{summary}</span>
+                    </span>
+                </button>
+            </li>
+        )
+    }
 
-            <ul className="flex flex-col gap-2" aria-label={`Versions of ${resume.name}`}>
+    return (
+        <li className={`${card} flex flex-col gap-3.5 border-2 border-accent p-[1.0625rem]`}>
+            {renaming ? (
+                <form
+                    className="flex flex-col gap-2"
+                    onSubmit={(event) => {
+                        event.preventDefault()
+                        void saveName()
+                    }}
+                >
+                    <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
+                        Resume name
+                        <input
+                            autoFocus
+                            value={draftName}
+                            maxLength={100}
+                            onChange={(event) => {
+                                setDraftName(event.target.value)
+                                setRenameError(null)
+                            }}
+                            aria-invalid={renameError ? true : undefined}
+                            className={inputClass}
+                        />
+                    </label>
+                    {renameError && <span className="text-[0.8125rem] font-medium text-accent-text">{renameError}</span>}
+                    <div className="flex gap-2">
+                        <button
+                            type="submit"
+                            disabled={savingName}
+                            className="h-10 rounded-[0.625rem] bg-button px-4 text-sm font-semibold text-on-button disabled:opacity-60"
+                        >
+                            {savingName ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRenaming(false)
+                                setDraftName(resume.name)
+                                setRenameError(null)
+                            }}
+                            className={secondaryButton}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <div className="flex items-center gap-3">
+                    {icon}
+                    <div className="flex min-w-0 grow flex-col">
+                        <h2 className="text-base font-semibold break-words">{resume.name}</h2>
+                        <span className="text-[0.8125rem] text-muted">{summary}</span>
+                    </div>
+                    <MoreMenu
+                        label={`More actions for ${resume.name}`}
+                        onRename={() => {
+                            setDraftName(resume.name)
+                            setRenaming(true)
+                        }}
+                        onDelete={onDeleteResume}
+                    />
+                </div>
+            )}
+
+            <ul className="flex flex-col gap-0.5 border-t border-line pt-1.5" aria-label={`Versions of ${resume.name}`}>
                 {resume.versions.map((version, index) => {
                     const isSelected = version.id === selectedVersionId
                     return (
                         <li
                             key={version.id}
-                            className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${
-                                isSelected ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2'
-                            }`}
+                            className={`flex items-center gap-1 rounded-lg pr-1 ${isSelected ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
                         >
                             <button
                                 type="button"
                                 onClick={() => onSelect(version)}
                                 aria-pressed={isSelected}
-                                className="flex min-w-0 grow items-center gap-3 text-left text-ink"
+                                className="flex min-w-0 grow items-center gap-2.5 py-2 pl-1 text-left"
                             >
-                                <span
-                                    className={`flex h-9 min-w-11 shrink-0 items-center justify-center rounded-xl px-2 font-display font-medium ${
-                                        index === 0 ? 'bg-accent text-on-button' : 'bg-surface-2'
-                                    }`}
-                                >
-                                    v{version.versionNumber}
-                                </span>
-                                <span className="flex min-w-0 flex-col">
-                                    <span className="flex items-center gap-2">
-                                        <span className="truncate font-semibold">{version.originalFilename}</span>
-                                        {index === 0 && (
-                                            <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text">
-                                                Latest
-                                            </span>
-                                        )}
-                                    </span>
-                                    <span className="truncate text-sm text-muted">
-                                        {formatBytes(version.sizeBytes)} · {formatShortDate(version.uploadedAt)} ·{' '}
-                                        {version.applicationCount > 0
-                                            ? `used for ${plural(version.applicationCount, 'application')}`
-                                            : 'not used yet'}
+                                <span className="w-7 shrink-0 text-[0.8125rem] font-bold">v{version.versionNumber}</span>
+                                <span className="flex min-w-0 grow flex-col">
+                                    <span className="truncate text-[0.8125rem]">{version.originalFilename}</span>
+                                    <span className="truncate text-[0.75rem] text-muted">
+                                        {formatBytes(version.sizeBytes)} · {formatShortDate(version.uploadedAt)}
                                     </span>
                                 </span>
+                                {index === 0 && (
+                                    <span className="shrink-0 rounded-full bg-green-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-green-ink">
+                                        Latest
+                                    </span>
+                                )}
+                                <span className="shrink-0 text-[0.75rem] text-muted">{version.applicationCount} used</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => onDeleteVersion(version)}
                                 aria-label={`Delete version ${version.versionNumber}`}
                                 title="Delete this version"
-                                className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-accent-soft hover:text-accent-text"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-accent-soft hover:text-accent-text"
                             >
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
                                     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
                                 </svg>
                             </button>
@@ -428,13 +468,84 @@ function ResumeCard({
                 })}
             </ul>
 
-            <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={onNewVersion} disabled={versionLimit} className={secondaryButton}>
+            {versionLimit ? (
+                <span className="text-[0.8125rem] text-muted">10 versions is the limit. Delete an old one first.</span>
+            ) : (
+                <button
+                    type="button"
+                    onClick={onNewVersion}
+                    className="self-start text-[0.8125rem] font-semibold text-accent-text hover:underline"
+                >
                     + Upload new version
                 </button>
-                {versionLimit && <span className="text-sm text-muted">10 versions is the limit. Delete an old one first.</span>}
-            </div>
+            )}
         </li>
+    )
+}
+
+// The ⋯ button and its small menu. Closes on Escape, on a click outside, or after a choice.
+function MoreMenu({ label, onRename, onDelete }: { label: string; onRename: () => void; onDelete: () => void }) {
+    const [open, setOpen] = useState(false)
+    const wrapperRef = useRef<HTMLDivElement>(null)
+    const buttonRef = useRef<HTMLButtonElement>(null)
+
+    useEffect(() => {
+        if (!open) return
+        const onPointerDown = (event: PointerEvent) => {
+            if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false)
+        }
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(false)
+                buttonRef.current?.focus()
+            }
+        }
+        document.addEventListener('pointerdown', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown)
+            document.removeEventListener('keydown', onKeyDown)
+        }
+    }, [open])
+
+    const choose = (action: () => void) => {
+        setOpen(false)
+        action()
+    }
+
+    const item = 'flex h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium hover:bg-surface-2'
+
+    return (
+        <div ref={wrapperRef} className="relative shrink-0">
+            <button
+                ref={buttonRef}
+                type="button"
+                onClick={() => setOpen((value) => !value)}
+                aria-label={label}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                className="flex size-10 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+            >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-[1.125rem]">
+                    <circle cx="5" cy="12" r="1.8" />
+                    <circle cx="12" cy="12" r="1.8" />
+                    <circle cx="19" cy="12" r="1.8" />
+                </svg>
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    className="absolute top-full right-0 z-20 mt-1 flex w-44 flex-col rounded-[0.625rem] border border-line bg-surface p-1 shadow-lg"
+                >
+                    <button type="button" role="menuitem" autoFocus onClick={() => choose(onRename)} className={item}>
+                        Rename
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => choose(onDelete)} className={`${item} text-accent-text`}>
+                        Delete resume
+                    </button>
+                </div>
+            )}
+        </div>
     )
 }
 

@@ -210,7 +210,7 @@ src/
 │                           Sidebar (v1.2: logo, search with Ctrl K, links with counts, Pipeline shortcuts,
 │                           account menu at the bottom; hidden on phones),
 │                           MobileNav (v1.2: phone top bar and slide-in menu, a <dialog> animated with GSAP),
-│                           StatusBadge, Pagination, ConfirmDialog, EmptyState,
+│                           StatusBadge, Pagination, ConfirmDialog, EmptyState, Breadcrumb (v1.2),
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
 │                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
 │                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out)
@@ -368,3 +368,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3.1 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D3: `Sidebar` and `MobileNav`; `Layout` uses a left sidebar; `AccountMenu` moved to the sidebar footer |
 | 1.3.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D4: one Settings page with tabs replaces Profile and Security; routes table updated (`/resumes`, `/settings/*`, old URLs redirect) |
 | 1.3.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D5–D6: `hooks/useLiveSummary`, `utils/statusStyle`; sidebar search, counts and Pipeline shortcuts |
+| 1.3.4 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D8: `Breadcrumb` component added (details and form pages); `PageHeader` removed |

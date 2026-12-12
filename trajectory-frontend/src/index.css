@@ -7,6 +7,7 @@
    v1.2 "Workspace" look: warm off-white, white cards, near-black text and buttons,
    burnt orange as the one accent colour. */
 :root {
+  color-scheme: light; /* native parts (date picker icon, scrollbars, dropdown lists) follow the theme */
   --page: #fbfaf7;          /* warm off-white page */
   --surface: #ffffff;       /* cards */
   --surface-2: #f4f2ed;     /* sidebar, soft panels, hover */
@@ -40,6 +41,7 @@
 
 /* ---------- Design tokens: dark mode ---------- */
 .dark {
+  color-scheme: dark;
   --page: #141311;
   --surface: #1c1a17;
   --surface-2: #24211d;
