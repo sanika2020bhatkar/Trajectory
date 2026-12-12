@@ -199,20 +199,23 @@ src/
 ├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes)
 ├── auth/                   AuthContext (current user, token, login/logout), ProtectedRoute
 ├── theme/                  ThemeContext (Light / Dark / System, saved in localStorage)
+├── hooks/                  useLiveSummary (v1.2: the dashboard counts, loaded by Layout on every page
+│                           change and shared with the sidebar and pages)
 ├── motion/                 GSAP animation helpers (v1.2): usePageEnter (sections slide in on each page),
 │                           useLandingMotion (landing page hero, moving card, scroll reveals)
 ├── pages/                  Landing, Login, Register, Dashboard, ApplicationsList,
 │                           ApplicationForm, ApplicationDetails, Resumes, NotFound,
 │                           settings/ (v1.2: Settings page with ProfileTab, SecurityTab, AppearanceTab)
 ├── components/             Shared UI: Layout (v1.2: sidebar beside the page, scrolls to the top on each page),
-│                           Sidebar (v1.2: logo, main links, account menu at the bottom; hidden on phones),
+│                           Sidebar (v1.2: logo, search with Ctrl K, links with counts, Pipeline shortcuts,
+│                           account menu at the bottom; hidden on phones),
 │                           MobileNav (v1.2: phone top bar and slide-in menu, a <dialog> animated with GSAP),
 │                           StatusBadge, Pagination, ConfirmDialog, EmptyState,
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
 │                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
 │                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out)
 ├── types/                  TypeScript types matching the API data shapes
-└── utils/                  Enum labels, date formatting
+└── utils/                  Enum labels, date formatting, statusStyle (v1.2: each status's colours)
 ```
 
 ### 5.2 Routes
@@ -364,3 +367,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 started: GSAP and the `motion/` folder |
 | 1.3.1 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D3: `Sidebar` and `MobileNav`; `Layout` uses a left sidebar; `AccountMenu` moved to the sidebar footer |
 | 1.3.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D4: one Settings page with tabs replaces Profile and Security; routes table updated (`/resumes`, `/settings/*`, old URLs redirect) |
+| 1.3.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D5–D6: `hooks/useLiveSummary`, `utils/statusStyle`; sidebar search, counts and Pipeline shortcuts |

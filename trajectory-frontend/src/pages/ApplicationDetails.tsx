@@ -119,7 +119,7 @@ function ApplicationDetails() {
                     <p className="text-sm font-semibold tracking-widest text-muted uppercase">
                         {application.companyName}
                     </p>
-                    <h1 className="font-display text-4xl font-extrabold tracking-tight break-words sm:text-5xl">
+                    <h1 className="font-display text-[1.75rem] font-medium tracking-display break-words sm:text-[2rem]">
                         {application.jobTitle}
                     </h1>
                     <div>
@@ -228,7 +228,7 @@ function ApplicationDetails() {
                 {/* Right: the journey so far, drawn as a route */}
                 <section className="flex flex-col gap-6 self-start rounded-card bg-block p-6 text-on-block sm:p-8">
                     <div className="flex flex-col gap-1">
-                        <h2 className="font-display text-2xl font-bold">Journey</h2>
+                        <h2 className="font-display text-2xl font-medium">Journey</h2>
                         <p className="text-sm text-on-block-muted">Every status this application has passed through.</p>
                     </div>
                     <HistoryTimeline entries={history} />
@@ -269,7 +269,7 @@ function ApplicationDetails() {
 function Card({ title, children }: { title: string; children: ReactNode }) {
     return (
         <section className="flex flex-col gap-5 rounded-card bg-surface p-6 sm:p-8">
-            <h2 className="font-display text-xl font-bold">{title}</h2>
+            <h2 className="font-display text-xl font-medium">{title}</h2>
             {children}
         </section>
     )

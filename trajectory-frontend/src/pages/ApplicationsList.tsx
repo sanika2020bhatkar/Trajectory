@@ -3,21 +3,24 @@ import { Link, useSearchParams } from 'react-router'
 import { listApplications } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import EmptyState from '../components/EmptyState'
-import PageHeader from '../components/PageHeader'
 import Pagination from '../components/Pagination'
-import Select from '../components/Select'
 import StatusBadge from '../components/StatusBadge'
+import { useLiveSummary } from '../hooks/useLiveSummary'
 import type { ApplicationStatus, ApplicationSummary, PageResponse } from '../types/api'
-import { formatDate, STATUS_LABELS, STATUSES, WORK_MODE_LABELS } from '../utils/labels'
+import { formatDayMonth, formatRelative, STATUS_LABELS, STATUSES, WORK_MODE_LABELS } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 
 const SORT_OPTIONS = [
-    { value: 'updatedAt,desc', label: 'Recently updated' },
-    { value: 'applicationDate,desc', label: 'Applied: newest first' },
-    { value: 'applicationDate,asc', label: 'Applied: oldest first' },
+    { value: 'updatedAt,desc', label: 'Last updated' },
+    { value: 'applicationDate,desc', label: 'Applied: newest' },
+    { value: 'applicationDate,asc', label: 'Applied: oldest' },
 ]
 const PAGE_SIZE = 10
+// Hired and Withdrawn get a chip only when something has that status (the design shows the other six).
+const OPTIONAL_CHIPS: ApplicationStatus[] = ['HIRED', 'WITHDRAWN']
 
 function ApplicationsList() {
+    const { summary, countOf } = useLiveSummary()
     // The filters live in the address bar (?search=java&status=APPLIED&page=1),
     // so refresh, the back button and shared links all keep them.
     const [searchParams, setSearchParams] = useSearchParams()
@@ -100,89 +103,87 @@ function ApplicationsList() {
         return () => controller.abort()
     }, [search, statusKey, sort, page, queryKey])
 
-    const toggleStatus = (status: ApplicationStatus) => {
-        const next = statuses.includes(status) ? statuses.filter((s) => s !== status) : [...statuses, status]
-        updateParams({ status: next })
-    }
+    // One status at a time, like the design's chips. "All" clears it.
+    const pickStatus = (status: ApplicationStatus | null) => updateParams({ status: status ? [status] : [] })
+    const selectedStatus = statuses.length === 1 ? statuses[0] : null
 
     const hasFilters = search !== '' || statuses.length > 0
+    const clearFilters = () => {
+        clearTimeout(searchTimer.current)
+        setSearchText('')
+        updateParams({ search: null, status: [] })
+    }
+
+    const chips = STATUSES.filter(
+        (status) => !OPTIONAL_CHIPS.includes(status) || countOf(status) > 0 || statuses.includes(status),
+    )
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-                <PageHeader eyebrow="Applications" title="All your applications">
-                    {result ? `${result.totalElements} in total` : 'Every job you have logged, in one place.'}
-                </PageHeader>
+        <div className="flex flex-col gap-[1.375rem]">
+            <header className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-col gap-1.5">
+                    <h1 className="font-display text-[2rem] font-medium tracking-display sm:text-4xl">Applications</h1>
+                    <p className="text-[0.9375rem] text-muted">
+                        {summary
+                            ? `${summary.counts.total} ${summary.counts.total === 1 ? 'job' : 'jobs'} tracked · ${summary.counts.active} still active`
+                            : 'Every job you have logged, in one place.'}
+                    </p>
+                </div>
                 <Link
                     to="/applications/new"
-                    className="inline-flex h-13 items-center rounded-full bg-button px-6 font-semibold text-on-button"
+                    className="inline-flex h-11 items-center gap-2 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                 >
-                    + Add application
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="size-4">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    New application
                 </Link>
-            </div>
+            </header>
 
             {/* Search and sort */}
-            <div className="flex flex-wrap gap-3">
-                <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-2 text-sm font-medium">
-                    Search
+            <div className="flex flex-wrap items-center gap-2.5">
+                <label className="flex h-[2.625rem] min-w-0 flex-[1_1_15rem] items-center gap-2 rounded-[0.625rem] border border-line-strong bg-surface px-3 text-muted focus-within:border-accent">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-[0.9375rem] shrink-0">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-4-4" />
+                    </svg>
                     <input
                         type="search"
                         value={searchText}
                         onChange={(event) => handleSearchChange(event.target.value)}
-                        placeholder="Company or job title"
-                        className="h-13 rounded-2xl border border-line-strong bg-surface px-4 text-base outline-none focus:border-accent"
+                        aria-label="Search by company or job title"
+                        placeholder="Search company or job title"
+                        className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
                     />
                 </label>
-                <label className="flex flex-[0_1_260px] flex-col gap-2 text-sm font-medium">
-                    Sort by
-                    <Select value={sort} onChange={(event) => updateParams({ sort: event.target.value })}>
+                <label className="flex h-[2.625rem] items-center gap-2 rounded-[0.625rem] border border-line-strong bg-surface px-3 text-[0.8125rem] text-muted focus-within:border-accent">
+                    Sort
+                    <select
+                        value={sort}
+                        onChange={(event) => updateParams({ sort: event.target.value })}
+                        className="cursor-pointer bg-transparent text-[0.8125rem] font-semibold text-ink outline-none"
+                    >
                         {SORT_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                                 {option.label}
                             </option>
                         ))}
-                    </Select>
+                    </select>
                 </label>
             </div>
 
-            {/* Status filter chips */}
-            <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium">Status</span>
-                    {hasFilters && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                clearTimeout(searchTimer.current)
-                                setSearchText('')
-                                updateParams({ search: null, status: [] })
-                            }}
-                            className="text-sm font-semibold text-accent-text"
-                        >
-                            Clear filters
-                        </button>
-                    )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    {STATUSES.map((status) => {
-                        const selected = statuses.includes(status)
-                        return (
-                            <button
-                                key={status}
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => toggleStatus(status)}
-                                className={
-                                    selected
-                                        ? 'h-11 rounded-full bg-block px-4 text-sm font-semibold text-on-block'
-                                        : 'h-11 rounded-full border border-line-strong px-4 text-sm font-medium hover:bg-surface'
-                                }
-                            >
-                                {STATUS_LABELS[status]}
-                            </button>
-                        )
-                    })}
-                </div>
+            {/* Status chips with counts */}
+            <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+                <Chip selected={statuses.length === 0} onClick={() => pickStatus(null)} label="All" count={summary?.counts.total} />
+                {chips.map((status) => (
+                    <Chip
+                        key={status}
+                        selected={selectedStatus === status}
+                        onClick={() => pickStatus(status)}
+                        label={STATUS_LABELS[status]}
+                        count={summary ? countOf(status) : undefined}
+                    />
+                ))}
             </div>
 
             {/* The list */}
@@ -193,7 +194,7 @@ function ApplicationsList() {
                         <button
                             type="button"
                             onClick={() => setReloadKey(reloadKey + 1)}
-                            className="h-12 rounded-full bg-button px-6 font-semibold text-on-button"
+                            className="h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                         >
                             Try again
                         </button>
@@ -205,8 +206,19 @@ function ApplicationsList() {
                 <p className="py-16 text-center text-muted">Loading your applications…</p>
             ) : result && result.content.length === 0 ? (
                 hasFilters ? (
-                    <EmptyState title="No applications match your filters">
-                        Try a different search, or clear the filters to see everything.
+                    <EmptyState
+                        title="No applications match"
+                        action={
+                            <button
+                                type="button"
+                                onClick={clearFilters}
+                                className="h-11 rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold"
+                            >
+                                Clear filters
+                            </button>
+                        }
+                    >
+                        Try a different search or status.
                     </EmptyState>
                 ) : (
                     <EmptyState
@@ -214,9 +226,9 @@ function ApplicationsList() {
                         action={
                             <Link
                                 to="/applications/new"
-                                className="inline-flex h-12 items-center rounded-full bg-button px-6 font-semibold text-on-button"
+                                className="inline-flex h-11 items-center rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                             >
-                                + Add your first application
+                                Add your first application
                             </Link>
                         }
                     >
@@ -225,49 +237,90 @@ function ApplicationsList() {
                 )
             ) : (
                 result && (
-                    <div className={`flex flex-col gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-                        <ul className="flex flex-col overflow-hidden rounded-card bg-surface">
-                            {result.content.map((application) => (
-                                <li key={application.id} className="border-t border-line first:border-t-0">
-                                    <Link
-                                        to={`/applications/${application.id}`}
-                                        className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-surface-2 sm:flex-nowrap sm:px-6"
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 font-display text-lg font-bold"
-                                        >
-                                            {application.companyName.charAt(0).toUpperCase()}
-                                        </span>
-                                        <span className="flex min-w-0 grow flex-col gap-1">
-                                            <span className="truncate font-semibold">{application.jobTitle}</span>
-                                            <span className="truncate text-sm text-muted">
-                                                {[
-                                                    application.companyName,
-                                                    application.location,
-                                                    application.workMode && WORK_MODE_LABELS[application.workMode],
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </span>
-                                        </span>
-                                        <span className="text-sm whitespace-nowrap text-muted">
-                                            {application.applicationDate ? formatDate(application.applicationDate) : 'Not applied yet'}
-                                        </span>
-                                        <StatusBadge status={application.status} />
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
+                    <div className={`flex flex-col gap-[1.375rem] transition-opacity ${loading ? 'opacity-60' : ''}`}>
+                        {/* Wide table; on a phone it scrolls sideways inside its card */}
+                        <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+                            <table className="w-full min-w-[40rem] border-collapse text-sm">
+                                <thead>
+                                    <tr className="text-left text-[0.75rem] tracking-[0.05em] text-muted uppercase">
+                                        <th scope="col" className="px-[1.125rem] py-3 font-semibold">Company and role</th>
+                                        <th scope="col" className="px-2.5 py-3 font-semibold">Status</th>
+                                        <th scope="col" className="px-2.5 py-3 font-semibold">Applied</th>
+                                        <th scope="col" className="px-[1.125rem] py-3 text-right font-semibold">Updated</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {result.content.map((application) => (
+                                        <Row key={application.id} application={application} />
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                         <Pagination
                             page={result.page}
                             totalPages={result.totalPages}
+                            totalElements={result.totalElements}
+                            size={result.size}
                             onChange={(next) => updateParams({ page: String(next) })}
                         />
                     </div>
                 )
             )}
         </div>
+    )
+}
+
+function Chip({ selected, onClick, label, count }: { selected: boolean; onClick: () => void; label: string; count?: number }) {
+    return (
+        <button
+            type="button"
+            aria-pressed={selected}
+            onClick={onClick}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-medium transition-colors ${
+                selected ? 'border-block bg-block text-on-block' : 'border-line-strong bg-surface text-ink-soft hover:text-ink'
+            }`}
+        >
+            {label}
+            {count !== undefined && <span className="opacity-70">{count}</span>}
+        </button>
+    )
+}
+
+// One row. The whole row is clickable: the job title's link stretches over it (the "after" layer).
+function Row({ application }: { application: ApplicationSummary }) {
+    const style = STATUS_STYLE[application.status]
+    const place = application.location ?? (application.workMode && WORK_MODE_LABELS[application.workMode])
+    return (
+        <tr className="relative border-t border-line transition-colors hover:bg-surface-2/60">
+            <td className="px-[1.125rem] py-3">
+                <div className="flex items-center gap-3">
+                    <span
+                        aria-hidden="true"
+                        className={`flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] font-bold ${style.soft} ${style.ink}`}
+                    >
+                        {application.companyName.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex min-w-0 flex-col">
+                        <Link
+                            to={`/applications/${application.id}`}
+                            className="font-semibold text-ink after:absolute after:inset-0 after:content-['']"
+                        >
+                            {application.jobTitle}
+                        </Link>
+                        <span className="text-[0.8125rem] text-muted">
+                            {[application.companyName, place].filter(Boolean).join(' · ')}
+                        </span>
+                    </div>
+                </div>
+            </td>
+            <td className="px-2.5 py-3">
+                <StatusBadge status={application.status} />
+            </td>
+            <td className="px-2.5 py-3 whitespace-nowrap text-ink-soft">
+                {application.applicationDate ? formatDayMonth(application.applicationDate) : '—'}
+            </td>
+            <td className="px-[1.125rem] py-3 text-right whitespace-nowrap text-muted">{formatRelative(application.updatedAt)}</td>
+        </tr>
     )
 }
 

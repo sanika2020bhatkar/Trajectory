@@ -22,7 +22,7 @@ function AppearanceTab() {
                     return (
                         <label
                             key={option.value}
-                            className={`flex cursor-pointer flex-col gap-3 rounded-xl border-2 p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+                            className={`flex cursor-pointer flex-col gap-3 rounded-xl border-2 p-3 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
                                 selected ? 'border-accent bg-accent-soft' : 'border-line-strong hover:bg-surface-2'
                             }`}
                         >

@@ -6,7 +6,7 @@ function Select({ className = '', children, ...props }: ComponentProps<'select'>
         <div className="relative">
             <select
                 {...props}
-                className={`h-13 w-full appearance-none rounded-2xl border border-line-strong bg-surface pr-12 pl-4 text-base text-ink outline-none focus:border-accent ${className}`}
+                className={`h-11 w-full appearance-none rounded-[0.625rem] border border-line-strong bg-surface pr-10 pl-3 text-[0.9375rem] font-normal text-ink outline-none focus:border-accent ${className}`}
             >
                 {children}
             </select>
@@ -20,7 +20,7 @@ function Select({ className = '', children, ...props }: ComponentProps<'select'>
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-muted"
+                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
             >
                 <path d="M6 9l6 6 6-6" />
             </svg>

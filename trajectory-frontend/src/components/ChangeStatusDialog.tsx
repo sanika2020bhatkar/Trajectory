@@ -107,7 +107,7 @@ function ChangeStatusDialog({ application, open, onClose, onChanged }: ChangeSta
         >
             <div className="flex flex-col gap-5 p-7">
                 <div className="flex flex-col gap-1">
-                    <h2 className="font-display text-2xl font-bold">Change status</h2>
+                    <h2 className="font-display text-2xl font-medium">Change status</h2>
                     <p className="text-muted">
                         Currently <strong className="text-ink">{STATUS_LABELS[application.status]}</strong>. Where has it moved?
                     </p>

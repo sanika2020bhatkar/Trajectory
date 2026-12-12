@@ -93,3 +93,38 @@ export function formatShortDate(isoTimestamp: string): string {
 export function plural(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? '' : 's'}`
 }
+
+// "2026-11-28" -> "28 Nov" (the year is added when it isn't this year).
+export function formatDayMonth(isoDate: string): string {
+    const [year, month, day] = isoDate.split('-').map(Number)
+    const date = new Date(year, month - 1, day)
+    return date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        ...(year !== new Date().getFullYear() && { year: 'numeric' }),
+    })
+}
+
+// How long ago something happened: "Just now", "5 minutes ago", "2 hours ago", "Yesterday", "10 Dec".
+export function formatRelative(isoTimestamp: string, now = new Date()): string {
+    const then = new Date(isoTimestamp)
+    const minutes = Math.floor((now.getTime() - then.getTime()) / 60000)
+    if (minutes < 1) return 'Just now'
+    if (minutes < 60) return `${plural(minutes, 'minute')} ago`
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    if (then >= startOfToday) return `${plural(Math.floor(minutes / 60), 'hour')} ago`
+    const startOfYesterday = new Date(startOfToday.getTime() - 86400000)
+    if (then >= startOfYesterday) return 'Yesterday'
+    return then.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        ...(then.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+    })
+}
+
+// "Sanika Bhatkar" -> "SB", "Sanika" -> "S"
+export function initials(fullName: string): string {
+    const words = fullName.trim().split(/\s+/).filter(Boolean)
+    const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.[0] ?? '')
+    return letters.toUpperCase()
+}

@@ -10,12 +10,12 @@ function HistoryTimeline({ entries }: { entries: HistoryEntry[] }) {
                 return (
                     <li key={entry.id} className="relative flex gap-4 pb-6 last:pb-0">
                         {!isLatest && (
-                            <span aria-hidden="true" className="absolute top-6 bottom-0 left-[11px] w-0.5 bg-on-block-muted/40" />
+                            <span aria-hidden="true" className="absolute top-6 bottom-0 left-[0.6875rem] w-0.5 bg-on-block-muted/40" />
                         )}
                         <span
                             aria-hidden="true"
                             className={`relative mt-0.5 size-6 shrink-0 rounded-full ${
-                                isLatest ? 'bg-accent ring-[6px] ring-accent/25' : 'border-[3px] border-accent bg-block'
+                                isLatest ? 'bg-accent ring-[0.375rem] ring-accent/25' : 'border-[0.1875rem] border-accent bg-block'
                             }`}
                         />
                         <div className="flex min-w-0 flex-col gap-1">

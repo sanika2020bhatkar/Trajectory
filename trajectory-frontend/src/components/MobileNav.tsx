@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import gsap from 'gsap'
+import type { LiveSummary } from '../hooks/useLiveSummary'
 import { prefersReducedMotion } from '../motion/usePageEnter'
 import Logo from './Logo'
 import { SidebarContent } from './Sidebar'
@@ -11,13 +12,13 @@ import { SidebarContent } from './Sidebar'
 // The slide-in menu is a native <dialog> opened with showModal(). The browser then handles the
 // hard parts for us: it keeps keyboard focus inside the menu, closes it on Esc, and makes the
 // page behind it unclickable. GSAP adds the slide and the fade.
-function MobileNav() {
+function MobileNav({ live }: { live: LiveSummary }) {
     const [open, setOpen] = useState(false)
     const dialogRef = useRef<HTMLDialogElement>(null)
     const panelRef = useRef<HTMLDivElement>(null)
     const shadeRef = useRef<HTMLDivElement>(null)
     const buttonRef = useRef<HTMLButtonElement>(null)
-    const { pathname } = useLocation()
+    const location = useLocation()
 
     // Open: show the dialog, then slide the panel in.
     useEffect(() => {
@@ -48,33 +49,33 @@ function MobileNav() {
         gsap.to(panel, { x: '-100%', duration: 0.3, ease: 'power3.in', onComplete: finish })
     }
 
-    // Going to another page (by clicking a link in the menu) closes the menu straight away:
+    // Going anywhere (a link in the menu, or a search) closes the menu straight away:
     // the new page is already sliding in, so the menu doesn't need its own animation.
     // (Closing fires the dialog's "close" event, which sets `open` back to false below.)
     useEffect(() => {
         if (dialogRef.current?.open) dialogRef.current.close()
-    }, [pathname])
+    }, [location.key])
 
     return (
         <>
-            <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-page/90 px-3 backdrop-blur lg:hidden">
+            <header className="sticky top-0 z-30 flex h-[3.75rem] items-center gap-3 border-b border-line bg-page/90 px-3 backdrop-blur lg:hidden">
                 <button
                     ref={buttonRef}
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-label="Open menu"
                     aria-expanded={open}
-                    className="flex size-11 items-center justify-center rounded-lg hover:bg-surface-2"
+                    className="flex size-11 items-center justify-center rounded-[0.625rem] hover:bg-surface-2"
                 >
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                         <path d="M4 7h16M4 12h16M4 17h16" />
                     </svg>
                 </button>
-                <Logo to="/dashboard" />
+                <Logo to="/dashboard" small />
                 <Link
                     to="/applications/new"
                     aria-label="Add application"
-                    className="ml-auto flex size-11 items-center justify-center rounded-lg bg-button text-on-button"
+                    className="ml-auto flex size-11 items-center justify-center rounded-[0.625rem] bg-button text-on-button"
                 >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                         <path d="M12 5v14M5 12h14" />
@@ -100,13 +101,13 @@ function MobileNav() {
                         type="button"
                         onClick={close}
                         aria-label="Close menu"
-                        className="absolute top-4 right-3 flex size-11 items-center justify-center rounded-lg text-muted hover:bg-line hover:text-ink"
+                        className="absolute top-4 right-3 flex size-11 items-center justify-center rounded-[0.625rem] text-muted hover:bg-line hover:text-ink"
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                             <path d="M6 6l12 12M18 6 6 18" />
                         </svg>
                     </button>
-                    <SidebarContent />
+                    <SidebarContent live={live} />
                 </div>
             </dialog>
         </>

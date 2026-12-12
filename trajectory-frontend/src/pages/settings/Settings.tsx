@@ -59,20 +59,20 @@ function Settings() {
     return (
         <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-1.5">
-                <h1 className="font-display text-4xl font-medium tracking-tight">Settings</h1>
-                <p className="text-muted">Everything about your account in one place.</p>
+                <h1 className="font-display text-[2rem] font-medium tracking-display sm:text-[2.375rem]">Settings</h1>
+                <p className="text-[0.9375rem] text-muted">Everything about your account in one place.</p>
             </div>
 
-            <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-8">
-                <nav aria-label="Settings sections" className="md:w-52 md:shrink-0">
+            <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-7">
+                <nav aria-label="Settings sections" className="md:w-[13.75rem] md:shrink-0">
                     <ul className="flex gap-1 overflow-x-auto md:flex-col">
                         {TABS.map((item) => (
                             <li key={item.id} className="shrink-0">
                                 <NavLink
                                     to={`/settings/${item.id}`}
                                     className={({ isActive }) =>
-                                        `flex h-11 items-center gap-2.5 rounded-xl px-3 text-sm transition-colors ${
-                                            isActive ? 'bg-line font-semibold text-ink' : 'text-muted hover:bg-line/60 hover:text-ink'
+                                        `flex h-11 items-center gap-2.5 rounded-[0.625rem] px-3 text-sm transition-colors ${
+                                            isActive ? 'bg-line font-semibold text-ink' : 'text-ink-soft hover:bg-line/60 hover:text-ink'
                                         }`
                                     }
                                 >
@@ -86,7 +86,7 @@ function Settings() {
                     </ul>
                 </nav>
 
-                <div ref={panelRef} className="min-w-0 flex-1 md:max-w-2xl">
+                <div ref={panelRef} className="min-w-0 flex-1">
                     <Panel />
                 </div>
             </div>

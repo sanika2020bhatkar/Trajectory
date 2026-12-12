@@ -1,63 +1,112 @@
-import { NavLink } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import type { LiveSummary } from '../hooks/useLiveSummary'
+import type { ApplicationStatus } from '../types/api'
+import { STATUS_LABELS } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 import AccountMenu from './AccountMenu'
 import Logo from './Logo'
 
-// The pages in the main navigation, each with a small line icon (an SVG path).
-const LINKS = [
+type NavItem = {
+    to: string
+    label: string
+    icon: string // SVG drawing commands for the small line icon
+    count?: (live: LiveSummary) => number | null
+}
+
+// The pages in the main navigation.
+const LINKS: NavItem[] = [
     {
         to: '/dashboard',
         label: 'Dashboard',
-        icon: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+        icon: 'M4.5 3h4A1.5 1.5 0 0 1 10 4.5v6A1.5 1.5 0 0 1 8.5 12h-4A1.5 1.5 0 0 1 3 10.5v-6A1.5 1.5 0 0 1 4.5 3zM15.5 3h4A1.5 1.5 0 0 1 21 4.5v2A1.5 1.5 0 0 1 19.5 8h-4A1.5 1.5 0 0 1 14 6.5v-2A1.5 1.5 0 0 1 15.5 3zM15.5 12h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-6a1.5 1.5 0 0 1 1.5-1.5zM4.5 16h4A1.5 1.5 0 0 1 10 17.5v2A1.5 1.5 0 0 1 8.5 21h-4A1.5 1.5 0 0 1 3 19.5v-2A1.5 1.5 0 0 1 4.5 16z',
     },
     {
         to: '/applications',
         label: 'Applications',
-        icon: 'M3 7h18v13H3zM9 7V4h6v3',
+        icon: 'M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
+        count: (live) => live.summary?.counts.total ?? null,
     },
     {
         to: '/resumes',
         label: 'Resumes',
         icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h7M9 17h5',
+        count: (live) => live.resumeCount,
     },
 ]
 
-// What the sidebar holds: logo, navigation, and the account button at the bottom.
-// Used twice: in the fixed sidebar on wide screens and in the slide-in menu on phones.
-export function SidebarContent() {
+// The "Pipeline" shortcuts: each opens the Applications list filtered to that status.
+const PIPELINE: ApplicationStatus[] = ['APPLIED', 'INTERVIEW', 'OFFER_RECEIVED']
+
+type SidebarContentProps = {
+    live: LiveSummary
+    // Only the always-visible sidebar listens for Ctrl+K (the phone menu is closed most of the time).
+    shortcut?: boolean
+}
+
+// What the sidebar holds: logo, search, navigation with counts, the pipeline, and the account
+// button at the bottom. Used twice: in the fixed sidebar on wide screens and in the phone menu.
+export function SidebarContent({ live, shortcut = false }: SidebarContentProps) {
+    const { pathname, search } = useLocation()
+    const activeStatus = pathname === '/applications' ? new URLSearchParams(search).getAll('status') : []
+
     return (
-        <div className="flex h-full flex-col gap-1 px-3.5 py-5">
-            <div className="px-2.5 pb-6">
-                <Logo to="/dashboard" />
+        <div className="flex h-full flex-col gap-1 overflow-y-auto px-3.5 py-5">
+            <div className="px-2.5 pt-1.5 pb-[1.125rem]">
+                <Logo to="/dashboard" small />
             </div>
 
+            <SearchBox shortcut={shortcut} />
+
             <nav aria-label="Main" className="flex flex-col gap-1">
-                {LINKS.map((link) => (
-                    <NavLink
-                        key={link.to}
-                        to={link.to}
-                        className={({ isActive }) =>
-                            `flex h-11 items-center gap-3 rounded-lg px-3 transition-colors ${
-                                isActive ? 'bg-line font-semibold text-ink' : 'text-muted hover:bg-line/60 hover:text-ink'
-                            }`
-                        }
-                    >
-                        <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                            className="shrink-0"
+                {LINKS.map((link) => {
+                    const count = link.count?.(live) ?? null
+                    return (
+                        <NavLink
+                            key={link.to}
+                            to={link.to}
+                            // "Applications" is highlighted on the full list, not when a pipeline shortcut is open.
+                            className={({ isActive }) =>
+                                `flex items-center gap-2.5 rounded-lg px-2.5 py-[0.5625rem] text-sm transition-colors ${
+                                    isActive && activeStatus.length === 0
+                                        ? 'bg-line font-semibold text-ink'
+                                        : 'text-ink-soft hover:bg-line/60 hover:text-ink'
+                                }`
+                            }
                         >
-                            <path d={link.icon} />
-                        </svg>
-                        {link.label}
-                    </NavLink>
-                ))}
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[1.0625rem] shrink-0">
+                                <path d={link.icon} />
+                            </svg>
+                            {link.label}
+                            {count !== null && <span className="ml-auto text-[0.75rem] font-normal text-muted">{count}</span>}
+                        </NavLink>
+                    )
+                })}
+            </nav>
+
+            <h2 className="px-2.5 pt-[1.375rem] pb-1.5 text-[0.6875rem] font-semibold tracking-[0.08em] text-muted uppercase">
+                Pipeline
+            </h2>
+            <nav aria-label="Pipeline" className="flex flex-col gap-1">
+                {PIPELINE.map((status) => {
+                    const active = activeStatus.length === 1 && activeStatus[0] === status
+                    return (
+                        // A plain Link: NavLink would mark all three as current on any Applications page.
+                        <Link
+                            key={status}
+                            to={`/applications?status=${status}`}
+                            aria-current={active ? 'page' : undefined}
+                            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-[0.4375rem] text-[0.8125rem] transition-colors ${
+                                active ? 'bg-line font-semibold text-ink' : 'text-ink-soft hover:bg-line/60 hover:text-ink'
+                            }`}
+                        >
+                            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_STYLE[status].dot}`} />
+                            {STATUS_LABELS[status]}
+                            {live.summary && <span className="ml-auto text-muted">{live.countOf(status)}</span>}
+                        </Link>
+                    )
+                })}
             </nav>
 
             {/* Pushed to the bottom */}
@@ -68,11 +117,62 @@ export function SidebarContent() {
     )
 }
 
-// The sidebar on wide screens (from 1024 px): always visible, stays in place while the page scrolls.
-function Sidebar() {
+// "Search applications": Enter opens the Applications list with that search.
+// Ctrl+K (Cmd+K on a Mac) jumps here from anywhere.
+function SearchBox({ shortcut }: { shortcut: boolean }) {
+    const navigate = useNavigate()
+    const [text, setText] = useState('')
+    const inputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        if (!shortcut) return
+        const onKeyDown = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault()
+                inputRef.current?.focus()
+            }
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => document.removeEventListener('keydown', onKeyDown)
+    }, [shortcut])
+
+    const onSubmit = (event: FormEvent) => {
+        event.preventDefault()
+        const query = text.trim()
+        navigate(query ? `/applications?search=${encodeURIComponent(query)}` : '/applications')
+        setText('')
+        inputRef.current?.blur()
+    }
+
     return (
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-surface-2 lg:block">
-            <SidebarContent />
+        <form role="search" onSubmit={onSubmit} className="mb-2.5">
+            <label className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2 py-2 text-[0.8125rem] text-muted focus-within:border-accent">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3.5 shrink-0">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-4-4" />
+                </svg>
+                <input
+                    ref={inputRef}
+                    type="search"
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                    aria-label="Search applications"
+                    placeholder="Search applications"
+                    className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+                />
+                {shortcut && (
+                    <kbd className="shrink-0 rounded border border-line-strong px-1 py-px font-sans text-[0.6875rem]">Ctrl K</kbd>
+                )}
+            </label>
+        </form>
+    )
+}
+
+// The sidebar on wide screens (from 1024 px): always visible, stays in place while the page scrolls.
+function Sidebar({ live }: { live: LiveSummary }) {
+    return (
+        <aside className="sticky top-0 hidden h-screen w-[15.5rem] shrink-0 border-r border-line bg-surface-2 lg:block">
+            <SidebarContent live={live} shortcut />
         </aside>
     )
 }

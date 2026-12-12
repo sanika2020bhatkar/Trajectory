@@ -101,7 +101,7 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
         <section className="flex flex-col gap-5 rounded-card bg-surface p-6 sm:p-8">
-            <h2 className="font-display text-xl font-bold">{title}</h2>
+            <h2 className="font-display text-xl font-medium">{title}</h2>
             {children}
         </section>
     )
@@ -499,7 +499,7 @@ function ApplicationForm() {
                 <aside className="hidden rounded-card bg-surface p-6 lg:sticky lg:top-6 lg:block" aria-label="Resume preview">
                     {preview ?? (
                         <div className="flex h-[60vh] flex-col items-center justify-center gap-2 text-center text-muted">
-                            <p className="font-display text-xl font-bold text-ink">Resume preview</p>
+                            <p className="font-display text-xl font-medium text-ink">Resume preview</p>
                             <p>Choose the resume you sent, and it appears here so you can check it's the right one.</p>
                         </div>
                     )}

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useLiveSummaryLoader } from '../hooks/useLiveSummary'
 import { usePageEnter } from '../motion/usePageEnter'
 import MobileNav from './MobileNav'
 import Sidebar from './Sidebar'
@@ -23,14 +24,18 @@ function Layout() {
     // Sections of each page slide in when it opens.
     usePageEnter(mainRef, pageKey)
 
+    // The counts in the sidebar and on the pages, refreshed on every page change.
+    const live = useLiveSummaryLoader(location.pathname)
+
     return (
         <div className="flex min-h-screen bg-page text-ink">
-            <Sidebar />
+            <Sidebar live={live} />
 
             <div className="min-w-0 flex-1">
-                <MobileNav />
-                <main ref={mainRef} className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
-                    <Outlet />
+                <MobileNav live={live} />
+                <main ref={mainRef} className="mx-auto w-full max-w-[120rem] px-[clamp(1rem,4vw,3.5rem)] pt-9 pb-14">
+                    {/* Pages read the counts with useLiveSummary() */}
+                    <Outlet context={live} />
                 </main>
             </div>
         </div>

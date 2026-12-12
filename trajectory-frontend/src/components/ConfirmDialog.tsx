@@ -43,7 +43,7 @@ function ConfirmDialog({
             className="m-auto w-[min(92vw,30rem)] rounded-card bg-surface p-0 text-ink backdrop:bg-black/50"
         >
             <div className="flex flex-col gap-4 p-7">
-                <h2 className="font-display text-2xl font-bold">{title}</h2>
+                <h2 className="font-display text-2xl font-medium">{title}</h2>
                 <div className="text-muted">{children}</div>
                 <div className="mt-2 flex flex-wrap justify-end gap-3">
                     <button

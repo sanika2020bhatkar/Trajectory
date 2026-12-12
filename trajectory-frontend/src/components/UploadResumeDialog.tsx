@@ -109,7 +109,7 @@ function UploadResumeDialog({ open, mode, onClose, onUploaded }: UploadResumeDia
         >
             <div className="flex flex-col gap-5 p-7">
                 <div className="flex flex-col gap-1">
-                    <h2 className="font-display text-2xl font-bold">
+                    <h2 className="font-display text-2xl font-medium">
                         {isCreate ? 'New resume' : `New version of ${mode.resume.name}`}
                     </h2>
                     <p className="text-muted">

@@ -344,7 +344,7 @@ function ResumeCard({
                 ) : (
                     <>
                         <div className="flex min-w-0 flex-col gap-1">
-                            <h2 className="font-display text-xl font-bold break-words">{resume.name}</h2>
+                            <h2 className="font-display text-xl font-medium break-words">{resume.name}</h2>
                             <p className="text-sm text-muted">
                                 {plural(resume.versions.length, 'version')} · created {formatShortDate(resume.createdAt)}
                             </p>
@@ -389,7 +389,7 @@ function ResumeCard({
                                 className="flex min-w-0 grow items-center gap-3 text-left text-ink"
                             >
                                 <span
-                                    className={`flex h-9 min-w-11 shrink-0 items-center justify-center rounded-xl px-2 font-display font-bold ${
+                                    className={`flex h-9 min-w-11 shrink-0 items-center justify-center rounded-xl px-2 font-display font-medium ${
                                         index === 0 ? 'bg-accent text-on-button' : 'bg-surface-2'
                                     }`}
                                 >

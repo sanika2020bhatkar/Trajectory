@@ -3,9 +3,10 @@ import type { KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { useTheme } from '../theme/ThemeContext'
+import { initials } from '../utils/labels'
 
 const itemClass =
-    'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-ink outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
+    'flex h-11 w-full items-center gap-3 rounded-[0.625rem] px-3 text-left text-sm font-medium text-ink outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
 
 // The account button at the bottom of the sidebar: avatar, name and email. Clicking it opens a
 // small menu above it: Settings, theme and Log out.
@@ -85,19 +86,19 @@ function AccountMenu() {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Account menu for ${user.fullName}`}
-                className={`flex w-full items-center gap-3 rounded-xl border border-line p-2.5 text-left transition-colors hover:bg-surface ${
+                className={`flex w-full items-center gap-2.5 rounded-[0.625rem] border border-line p-2.5 text-left transition-colors hover:bg-surface ${
                     open || onSettingsPage ? 'bg-surface' : 'bg-surface/60'
                 }`}
             >
                 <span
                     aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-white"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-[0.8125rem] font-semibold text-white"
                 >
-                    {user.fullName.charAt(0).toUpperCase()}
+                    {initials(user.fullName)}
                 </span>
                 <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-semibold">{user.fullName}</span>
-                    <span className="truncate text-xs text-muted">{user.email}</span>
+                    <span className="truncate text-[0.8125rem] font-semibold">{user.fullName}</span>
+                    <span className="truncate text-xs text-muted">Settings · Log out</span>
                 </span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ml-auto shrink-0 text-muted">
                     <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />

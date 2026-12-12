@@ -11,6 +11,7 @@
   --surface: #ffffff;       /* cards */
   --surface-2: #f4f2ed;     /* sidebar, soft panels, hover */
   --ink: #1f1d1a;           /* main text */
+  --ink-soft: #3d3a35;      /* softer text: sidebar links, tabs */
   --muted: #6b665e;         /* secondary text (passes 4.5:1 on white) */
   --line: #ece8e1;          /* card borders */
   --line-strong: #e0dbd2;   /* input borders */
@@ -31,6 +32,10 @@
   --violet: #6b3fc4; --violet-ink: #5530a3; --violet-soft: #f1ecfc;  /* Interview */
   --green: #1f7a4a;  --green-ink: #1b6a40;  --green-soft: #e6f4ec;   /* Offer received, Hired */
   --red: #c2412f;    --red-ink: #9a3227;    --red-soft: #fbeae7;     /* Not selected */
+  --idle: #7a756c;   --idle-ink: #4a463f;   --idle-soft: #f1efea;    /* Saved, Withdrawn */
+
+  --accent-line: #f3d9c6;   /* border of the orange "Offers" card */
+  --bar: #ead9cc;           /* chart bars (the current week is --accent) */
 }
 
 /* ---------- Design tokens: dark mode ---------- */
@@ -39,6 +44,7 @@
   --surface: #1c1a17;
   --surface-2: #24211d;
   --ink: #f2eee6;
+  --ink-soft: #d6d0c6;
   --muted: #a8a095;
   --line: rgb(242 238 230 / 0.1);
   --line-strong: rgb(242 238 230 / 0.2);
@@ -58,6 +64,10 @@
   --violet: #a585f0; --violet-ink: #c4adf7; --violet-soft: rgb(165 133 240 / 0.15);
   --green: #4fbf85;  --green-ink: #7ed6a6;  --green-soft: rgb(79 191 133 / 0.14);
   --red: #e0715f;    --red-ink: #ee9a8b;    --red-soft: rgb(224 113 95 / 0.14);
+  --idle: #a8a095;   --idle-ink: #d6d0c6;   --idle-soft: rgb(242 238 230 / 0.08);
+
+  --accent-line: rgb(224 122 69 / 0.3);
+  --bar: rgb(224 122 69 / 0.28);
 }
 
 /* Turn the tokens into Tailwind classes: bg-page, text-ink, bg-button, rounded-card, font-display ... */
@@ -66,6 +76,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -92,11 +103,28 @@
   --color-red: var(--red);
   --color-red-ink: var(--red-ink);
   --color-red-soft: var(--red-soft);
+  --color-idle: var(--idle);
+  --color-idle-ink: var(--idle-ink);
+  --color-idle-soft: var(--idle-soft);
+  --color-accent-line: var(--accent-line);
+  --color-bar: var(--bar);
 
   --font-sans: "Inter", system-ui, sans-serif;
   --font-display: "Fraunces", Georgia, serif;
 
-  --radius-card: 1rem;
+  --radius-card: 1rem;      /* landing page cards: 16px */
+  --radius-panel: 0.875rem; /* app cards: 14px */
+
+  /* Fraunces headings in the designs: weight 500 and letter-spacing -0.02em */
+  --tracking-display: -0.02em;
+}
+
+/* The size of the whole app. Every size is in rem, so this one number scales text, spacing,
+   buttons and the sidebar together, like the browser's zoom. 87.5% = 14 px instead of the usual
+   16 px (Sanika found the app too big). Being a percentage, it still grows if someone picks a
+   larger text size in their browser. */
+html {
+  font-size: 87.5%;
 }
 
 body {

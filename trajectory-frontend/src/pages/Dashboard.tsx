@@ -1,28 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { getDashboardSummary } from '../api/dashboard'
-import { toErrorResponse } from '../api/client'
+import gsap from 'gsap'
+import { listApplications } from '../api/applications'
 import { useAuth } from '../auth/AuthContext'
 import EmptyState from '../components/EmptyState'
-import StatusBadge from '../components/StatusBadge'
-import type { ApplicationStatus, DashboardSummary } from '../types/api'
-import { STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
+import { useLiveSummary } from '../hooks/useLiveSummary'
+import { prefersReducedMotion } from '../motion/usePageEnter'
+import type { ApplicationStatus, ApplicationSummary } from '../types/api'
+import { formatRelative, plural, STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 
-// The six stops of the route, left to right. Not selected and Withdrawn are "exits".
-const ROUTE: ApplicationStatus[] = ['SAVED', 'APPLIED', 'IN_PROGRESS', 'INTERVIEW', 'OFFER_RECEIVED', 'HIRED']
-const EXITS: ApplicationStatus[] = ['NOT_SELECTED', 'WITHDRAWN']
-// The stops worth celebrating get the burnt-orange pop.
-const HIGHLIGHT: ApplicationStatus[] = ['INTERVIEW', 'OFFER_RECEIVED', 'HIRED']
+// The four columns of "Your pipeline", as in the design.
+const PIPELINE: ApplicationStatus[] = ['SAVED', 'APPLIED', 'INTERVIEW', 'OFFER_RECEIVED']
+const CARDS_PER_COLUMN = 2
+const WEEKS = 8
+const DAY = 24 * 60 * 60 * 1000
 
-const addButton = (
-    <Link
-        to="/applications/new"
-        className="inline-flex h-13 items-center gap-2 rounded-full bg-button px-6 font-semibold text-on-button"
-    >
-        <span aria-hidden="true" className="text-xl leading-none">+</span> Add application
-    </Link>
-)
+const card = 'rounded-panel border border-line bg-surface'
+const lift = 'transition duration-200 hover:-translate-y-[0.1875rem] hover:shadow-[0_0.625rem_1.75rem_rgb(31_29_26/0.08)]'
 
 function greeting(): string {
     const hour = new Date().getHours()
@@ -31,233 +27,328 @@ function greeting(): string {
     return 'Good evening'
 }
 
-// 1 -> "1 interview", 3 -> "3 interviews"
-function plural(count: number, word: string): string {
-    return `${count} ${word}${count === 1 ? '' : 's'}`
+// "Saturday, 12 December"
+function todayLong(): string {
+    const now = new Date()
+    const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' })
+    return `${weekday}, ${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
 }
 
-// Link to the applications list, already filtered to one status.
-function statusLink(status: ApplicationStatus): string {
-    return `/applications?status=${status}`
+// Monday 00:00 of the week a date falls in.
+function startOfWeek(date: Date): Date {
+    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+    return start
+}
+
+// "Bluepeak · Pune" or "Acme Corp · Remote"
+function companyLine(application: ApplicationSummary): string {
+    return [application.companyName, application.location ?? (application.workMode && WORK_MODE_LABELS[application.workMode])]
+        .filter(Boolean)
+        .join(' · ')
 }
 
 function Dashboard() {
     const { user } = useAuth()
     const firstName = user?.fullName.split(' ')[0] ?? ''
+    const { summary, error, countOf } = useLiveSummary()
+    const [pipeline, setPipeline] = useState<Partial<Record<ApplicationStatus, ApplicationSummary[]>>>({})
+    const [weeks, setWeeks] = useState<number[] | null>(null)
 
-    const [summary, setSummary] = useState<DashboardSummary | null>(null)
-    const [error, setError] = useState<string | null>(null)
-
+    // The newest cards in each pipeline column (one small request per column).
     useEffect(() => {
         let ignore = false
-        getDashboardSummary()
-            .then((data) => {
-                if (!ignore) setSummary(data)
+        Promise.all(
+            PIPELINE.map((status) =>
+                listApplications({ statuses: [status], size: CARDS_PER_COLUMN }).then((page) => [status, page.content] as const),
+            ),
+        )
+            .then((columns) => {
+                if (!ignore) setPipeline(Object.fromEntries(columns))
             })
-            .catch((err) => {
-                if (!ignore) setError(toErrorResponse(err).message)
+            .catch(() => {
+                // The columns stay empty; the counts above still show.
             })
         return () => {
             ignore = true
         }
     }, [])
 
-    if (error) {
+    // Applications per week for the last 8 weeks, counted from each application's applied date.
+    // Reads the list newest first and stops once it reaches dates older than 8 weeks.
+    useEffect(() => {
+        let ignore = false
+        const thisWeek = startOfWeek(new Date())
+        const oldest = new Date(thisWeek.getTime() - (WEEKS - 1) * 7 * DAY)
+        const counts = new Array<number>(WEEKS).fill(0)
+
+        async function load() {
+            for (let page = 0; page < 10; page++) {
+                const result = await listApplications({ sort: 'applicationDate,desc', page, size: 50 })
+                let reachedOlder = false
+                for (const application of result.content) {
+                    if (!application.applicationDate) continue // Saved jobs have no applied date
+                    const [y, m, d] = application.applicationDate.split('-').map(Number)
+                    const date = new Date(y, m - 1, d)
+                    if (date < oldest) {
+                        reachedOlder = true
+                        break
+                    }
+                    const weeksAgo = Math.round((thisWeek.getTime() - startOfWeek(date).getTime()) / (7 * DAY))
+                    if (weeksAgo >= 0 && weeksAgo < WEEKS) counts[WEEKS - 1 - weeksAgo]++
+                }
+                if (reachedOlder || result.last) break
+            }
+            if (!ignore) setWeeks(counts)
+        }
+        load().catch(() => {
+            if (!ignore) setWeeks(null)
+        })
+        return () => {
+            ignore = true
+        }
+    }, [])
+
+    if (error && !summary) {
         return <EmptyState title="Couldn't load your dashboard">{error}</EmptyState>
     }
-
     if (!summary) {
         return <p className="py-16 text-center text-muted">Loading your dashboard…</p>
     }
 
-    const { counts, statusDistribution, recentApplications } = summary
+    const { counts, recentApplications } = summary
+
+    const header = (
+        <header className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1.5">
+                <span className="text-[0.8125rem] text-muted">{todayLong()}</span>
+                <h1 className="font-display text-[2rem] leading-tight font-medium tracking-display sm:text-[2.5rem]">
+                    {greeting()}, {firstName}
+                </h1>
+                {counts.total > 0 && <SummaryLine interviews={countOf('INTERVIEW')} saved={countOf('SAVED')} />}
+            </div>
+            <NewApplicationButton />
+        </header>
+    )
 
     // Brand-new user: one friendly prompt instead of a wall of zeros (FR-DSH-05).
     if (counts.total === 0) {
         return (
-            <div className="flex flex-col gap-8">
-                <p className="text-muted">
-                    {greeting()}, {firstName}
-                </p>
-                <EmptyState title="Your route starts here" action={addButton}>
+            <div className="flex flex-col gap-7">
+                {header}
+                <EmptyState title="Your route starts here" action={<NewApplicationButton />}>
                     Add your first application and watch it travel from Saved to Hired.
                 </EmptyState>
             </div>
         )
     }
 
-    // statusDistribution always has all 8 statuses, so a lookup never misses.
-    const countOf = (status: ApplicationStatus) =>
-        statusDistribution.find((entry) => entry.status === status)?.count ?? 0
-    const maxCount = Math.max(...statusDistribution.map((entry) => entry.count), 1)
-
-    const stats = [
-        { label: 'Total', value: counts.total, hint: 'since you started' },
-        { label: 'Active', value: counts.active, hint: 'still in play' },
-        { label: 'Interviews', value: counts.interviews, hint: 'at interview stage' },
-        { label: 'Offers', value: counts.offers, hint: 'offers and hires' },
-        { label: 'Closed', value: counts.closed, hint: 'not selected or withdrawn' },
-    ]
+    const appliedThisWeek = weeks ? weeks[WEEKS - 1] : null
+    const latestOffer = pipeline.OFFER_RECEIVED?.[0]
 
     return (
-        <div className="flex flex-col gap-10">
-            {/* Hero: the one number that matters most, in orange */}
-            <section className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
-                <div className="flex max-w-3xl flex-col gap-4">
-                    <p className="text-muted">
-                        {greeting()}, {firstName}
-                    </p>
-                    <h1 className="font-display text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl">
-                        <span className="text-accent">{counts.active}</span>{' '}
-                        {counts.active === 1 ? 'application' : 'applications'} in flight.
-                    </h1>
-                    <p className="text-lg text-muted">
-                        {plural(counts.interviews, 'interview')} and {plural(counts.offers, 'offer')} on the way. Keep the
-                        momentum going.
-                    </p>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                    {addButton}
-                    <Link
-                        to="/applications"
-                        className="inline-flex h-13 items-center rounded-full border border-line-strong px-6 font-medium"
-                    >
+        <div className="flex flex-col gap-7">
+            {header}
+
+            {/* The four numbers */}
+            <section aria-label="Totals" className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+                <Stat label="Total applications" value={counts.total}>
+                    {appliedThisWeek ? <span className="text-green-ink">+{appliedThisWeek} this week</span> : 'Since you started'}
+                </Stat>
+                <Stat label="Active" value={counts.active}>
+                    Still in play, not closed yet
+                </Stat>
+                <Stat label="Interviews" value={counts.interviews}>
+                    At the interview stage
+                </Stat>
+                <Stat label="Offers" value={counts.offers} highlight>
+                    {latestOffer ? latestOffer.companyName : counts.offers > 0 ? 'Offers and hires' : 'None yet, keep going'}
+                </Stat>
+            </section>
+
+            {/* Your pipeline: the newest cards in four columns */}
+            <section className="flex flex-col gap-3.5">
+                <div className="flex items-baseline justify-between">
+                    <h2 className="text-[1.0625rem] font-semibold">Your pipeline</h2>
+                    <Link to="/applications" className="text-[0.8125rem] text-accent-text hover:underline">
                         View all
                     </Link>
                 </div>
-            </section>
-
-            {/* Stat cards */}
-            <section aria-label="Summary" className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-                {stats.map((stat) => (
-                    <div key={stat.label} className="flex flex-col gap-2 rounded-3xl bg-surface px-6 py-5">
-                        <span className="text-sm font-medium text-muted">{stat.label}</span>
-                        <span className="font-display text-5xl leading-none font-bold">{stat.value}</span>
-                        <span className="text-sm text-muted">{stat.hint}</span>
-                    </div>
-                ))}
-            </section>
-
-            {/* The pipeline drawn as a transit line */}
-            <section className="flex flex-col gap-7 rounded-card bg-block p-6 text-on-block sm:p-8">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                    <h2 className="font-display text-3xl font-bold">Your route</h2>
-                    <p className="text-sm text-on-block-muted">Every application travels this line, left to right</p>
-                </div>
-                <div className="overflow-x-auto">
-                    <ol className="relative grid min-w-[40rem] grid-cols-6 gap-2">
-                        <span
-                            aria-hidden="true"
-                            className="absolute top-[4.6rem] right-[8%] left-[8%] h-[3px] rounded-full bg-on-block-muted/40"
-                        />
-                        {ROUTE.map((status) => {
-                            const on = HIGHLIGHT.includes(status)
-                            return (
-                                <li key={status}>
-                                    <Link
-                                        to={statusLink(status)}
-                                        className="relative flex flex-col items-center gap-3 rounded-2xl py-1 text-center hover:bg-on-block/5"
-                                    >
-                                        <span
-                                            className={`font-display h-11 text-[2.5rem] leading-none font-extrabold ${
-                                                on ? 'text-accent' : ''
-                                            }`}
-                                        >
-                                            {countOf(status)}
-                                        </span>
-                                        <span
-                                            aria-hidden="true"
-                                            className={`size-[26px] rounded-full ${
-                                                on
-                                                    ? 'bg-accent ring-[7px] ring-accent/25'
-                                                    : 'border-[3px] border-on-block-muted/60 bg-block'
-                                            }`}
-                                        />
-                                        <span className="text-sm font-medium">{STATUS_LABELS[status]}</span>
-                                    </Link>
-                                </li>
-                            )
-                        })}
-                    </ol>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-on-block-muted/40 pt-5">
-                    <span className="text-sm text-on-block-muted">Exits</span>
-                    {EXITS.map((status) => (
-                        <Link
-                            key={status}
-                            to={statusLink(status)}
-                            className="inline-flex h-9 items-center gap-2 rounded-full border border-on-block-muted/40 px-4 text-sm hover:bg-on-block/5"
-                        >
-                            {STATUS_LABELS[status]} <strong>{countOf(status)}</strong>
-                        </Link>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {PIPELINE.map((status) => (
+                        <PipelineColumn key={status} status={status} count={countOf(status)} cards={pipeline[status]} />
                     ))}
                 </div>
             </section>
 
-            {/* Recent activity and the status mix chart */}
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                <Card title="Recently updated" action={<Link to="/applications" className="text-sm font-medium text-accent-text">See all</Link>}>
-                    <ul>
-                        {recentApplications.map((application) => (
-                            <li key={application.id} className="border-t border-line">
-                                <Link to={`/applications/${application.id}`} className="flex items-center gap-4 py-4">
-                                    <span
-                                        aria-hidden="true"
-                                        className="font-display hidden size-11 shrink-0 sm:flex items-center justify-center rounded-2xl bg-surface-2 text-lg font-bold"
-                                    >
-                                        {application.companyName.charAt(0).toUpperCase()}
-                                    </span>
-                                    <span className="flex min-w-0 grow flex-col gap-1">
-                                        <span className="truncate font-semibold">{application.jobTitle}</span>
-                                        <span className="truncate text-sm text-muted">
-                                            {[
-                                                application.companyName,
-                                                application.location,
-                                                application.workMode && WORK_MODE_LABELS[application.workMode],
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </span>
-                                    </span>
-                                    <StatusBadge status={application.status} />
-                                </Link>
+            <section className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+                <WeeklyChart weeks={weeks} />
+                <div className={`${card} flex flex-col gap-3.5 p-5`}>
+                    <h2 className="text-[0.9375rem] font-semibold">Recent activity</h2>
+                    <ul className="flex flex-col gap-3.5">
+                        {recentApplications.slice(0, 3).map((application) => (
+                            <li key={application.id} className="flex items-start gap-3">
+                                <span
+                                    aria-hidden="true"
+                                    className={`mt-[0.3125rem] size-2 shrink-0 rounded-full ${STATUS_STYLE[application.status].dot}`}
+                                />
+                                <div className="flex min-w-0 flex-col gap-0.5">
+                                    <Link to={`/applications/${application.id}`} className="text-sm hover:underline">
+                                        {application.status === 'SAVED' ? (
+                                            <>
+                                                Saved <strong>{application.jobTitle}</strong> at {application.companyName}
+                                            </>
+                                        ) : (
+                                            <>
+                                                {application.companyName} is now <strong>{STATUS_LABELS[application.status]}</strong>
+                                            </>
+                                        )}
+                                    </Link>
+                                    <span className="text-[0.75rem] text-muted">{formatRelative(application.updatedAt)}</span>
+                                </div>
                             </li>
                         ))}
                     </ul>
-                </Card>
-
-                <Card title="Status mix">
-                    <ul className="flex flex-col gap-4">
-                        {statusDistribution.map(({ status, count }) => (
-                            <li key={status} className="grid grid-cols-[7rem_minmax(0,1fr)_1.5rem] items-center gap-3">
-                                <span className="text-sm text-muted">{STATUS_LABELS[status]}</span>
-                                <span className="block h-2.5 overflow-hidden rounded-full bg-line">
-                                    <span
-                                        className={`block h-full rounded-full ${
-                                            HIGHLIGHT.includes(status) ? 'bg-accent' : 'bg-line-strong'
-                                        }`}
-                                        style={{ width: `${(count / maxCount) * 100}%` }}
-                                    />
-                                </span>
-                                <span className="text-right text-sm font-semibold">{count}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </Card>
-            </div>
+                </div>
+            </section>
         </div>
     )
 }
 
-function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function NewApplicationButton() {
     return (
-        <section className="flex flex-col gap-4 rounded-card bg-surface p-6 sm:p-7">
-            <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-2xl font-bold">{title}</h2>
-                {action}
+        <Link
+            to="/applications/new"
+            className="inline-flex h-11 items-center gap-2 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
+        >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="size-4">
+                <path d="M12 5v14M5 12h14" />
+            </svg>
+            New application
+        </Link>
+    )
+}
+
+// "You have 2 interviews in progress and 4 saved jobs waiting for an application."
+function SummaryLine({ interviews, saved }: { interviews: number; saved: number }) {
+    const parts = []
+    if (interviews > 0) {
+        parts.push(
+            <span key="i">
+                <strong className="font-semibold text-ink">{plural(interviews, 'interview')}</strong> in progress
+            </span>,
+        )
+    }
+    if (saved > 0) {
+        parts.push(
+            <span key="s">
+                <strong className="font-semibold text-ink">{plural(saved, 'saved job')}</strong> waiting for an application
+            </span>,
+        )
+    }
+    return (
+        <p className="text-[0.9375rem] text-muted">
+            {parts.length === 0 ? (
+                'Every application is a step forward.'
+            ) : (
+                <>
+                    You have {parts[0]}
+                    {parts[1] && <> and {parts[1]}</>}.
+                </>
+            )}
+        </p>
+    )
+}
+
+function Stat({ label, value, highlight = false, children }: { label: string; value: number; highlight?: boolean; children: ReactNode }) {
+    return (
+        <div
+            className={`flex flex-col gap-2 rounded-panel border p-[1.125rem] ${lift} ${
+                highlight ? 'border-accent-line bg-accent-soft text-accent-text' : 'border-line bg-surface'
+            }`}
+        >
+            <span className={`text-[0.8125rem] ${highlight ? '' : 'text-muted'}`}>{label}</span>
+            <span className="text-[2.125rem] leading-none font-bold tracking-[-0.03em]">{value}</span>
+            <span className={`text-[0.75rem] ${highlight ? '' : 'text-muted'}`}>{children}</span>
+        </div>
+    )
+}
+
+function PipelineColumn({ status, count, cards }: { status: ApplicationStatus; count: number; cards?: ApplicationSummary[] }) {
+    const style = STATUS_STYLE[status]
+    return (
+        <div className={`flex flex-col gap-2 rounded-panel p-3 ${style.soft}`}>
+            <Link
+                to={`/applications?status=${status}`}
+                className={`flex items-center gap-2 px-1 py-0.5 text-[0.8125rem] font-semibold hover:underline ${status === 'SAVED' ? 'text-ink' : style.ink}`}
+            >
+                <span aria-hidden="true" className={`size-2 rounded-full ${style.dot}`} />
+                {STATUS_LABELS[status]}
+                <span className={`font-medium ${status === 'SAVED' ? 'text-muted' : ''}`}>{count}</span>
+            </Link>
+            {cards?.map((application) => (
+                <Link
+                    key={application.id}
+                    to={`/applications/${application.id}`}
+                    className={`flex flex-col gap-1 rounded-[0.625rem] border border-line bg-surface p-3 ${lift}`}
+                >
+                    <span className="truncate text-sm font-semibold">{application.jobTitle}</span>
+                    <span className="truncate text-[0.75rem] text-muted">{companyLine(application)}</span>
+                </Link>
+            ))}
+            {cards && count > cards.length && (
+                <Link to={`/applications?status=${status}`} className="px-1 text-[0.75rem] text-muted hover:text-ink">
+                    +{count - cards.length} more
+                </Link>
+            )}
+            {cards && count === 0 && <span className="px-1 pb-1 text-[0.75rem] text-muted">Nothing here yet</span>}
+        </div>
+    )
+}
+
+// Applications per week: 8 bars, the current week in orange. The bars grow up when they appear.
+function WeeklyChart({ weeks }: { weeks: number[] | null }) {
+    const barsRef = useRef<HTMLDivElement>(null)
+
+    useLayoutEffect(() => {
+        if (!weeks || !barsRef.current || prefersReducedMotion()) return
+        const tween = gsap.from(barsRef.current.children, {
+            scaleY: 0,
+            transformOrigin: 'bottom',
+            duration: 0.9,
+            ease: 'power3.out',
+            stagger: 0.05,
+            delay: 0.3,
+            clearProps: 'transform',
+        })
+        return () => {
+            tween.progress(1).kill()
+        }
+    }, [weeks])
+
+    const max = Math.max(...(weeks ?? [0]), 1)
+    const description = weeks
+        ? `Applications per week, oldest first: ${weeks.join(', ')}. This week: ${weeks[WEEKS - 1]}.`
+        : 'Loading the chart'
+
+    return (
+        <div className={`${card} flex flex-col gap-4 p-5`}>
+            <div className="flex items-baseline justify-between">
+                <h2 className="text-[0.9375rem] font-semibold">Applications per week</h2>
+                <span className="text-[0.75rem] text-muted">Last 8 weeks</span>
             </div>
-            {children}
-        </section>
+            <div ref={barsRef} role="img" aria-label={description} className="flex h-[9.375rem] items-end gap-2.5 border-b border-line">
+                {(weeks ?? new Array<number>(WEEKS).fill(0)).map((count, index) => (
+                    <div
+                        key={index}
+                        title={`${plural(count, 'application')}${index === WEEKS - 1 ? ' this week' : ''}`}
+                        className={`flex-1 rounded-t-md ${index === WEEKS - 1 ? 'bg-accent' : 'bg-bar'}`}
+                        // At least a sliver, so an empty week still shows where it is.
+                        style={{ height: count === 0 ? '3px' : `${(count / max) * 100}%` }}
+                    />
+                ))}
+            </div>
+        </div>
     )
 }
 

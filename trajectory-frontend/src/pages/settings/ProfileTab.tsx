@@ -5,6 +5,7 @@ import { updateProfile } from '../../api/users'
 import { useAuth } from '../../auth/AuthContext'
 import Field, { inputClass } from '../../components/Field'
 import { Card, FormError, Notice, saveButtonClass } from '../../components/SettingsCard'
+import { initials } from '../../utils/labels'
 
 // Settings → Profile: the avatar, the full name (editable) and the email (read-only).
 function ProfileTab() {
@@ -43,13 +44,13 @@ function ProfileTab() {
             <div className="flex items-center gap-4">
                 <span
                     aria-hidden="true"
-                    className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-2xl font-semibold text-white"
+                    className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-[1.375rem] font-semibold text-white"
                 >
-                    {user.fullName.charAt(0).toUpperCase()}
+                    {initials(user.fullName)}
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-lg font-semibold">{user.fullName}</span>
-                    <span className="text-sm text-muted">{memberSince(user.createdAt)}</span>
+                    <span className="truncate text-[1.0625rem] font-semibold">{user.fullName}</span>
+                    <span className="text-[0.8125rem] text-muted">{memberSince(user.createdAt)}</span>
                 </div>
             </div>
 
@@ -69,7 +70,7 @@ function ProfileTab() {
                     />
                 </Field>
 
-                <label className="flex flex-col gap-2 text-sm font-medium">
+                <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
                     Email
                     <input value={user.email} readOnly disabled className={`${inputClass} bg-surface-2 text-muted`} />
                     <span className="font-normal text-muted">Your email is your login, so it can't be changed.</span>

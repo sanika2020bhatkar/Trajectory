@@ -26,12 +26,12 @@ const STEPS = [
 ]
 
 const primaryButton =
-    'inline-flex h-13 items-center rounded-xl bg-button px-6 font-semibold text-on-button transition-transform hover:-translate-y-0.5'
+    'inline-flex h-13 items-center rounded-xl bg-button px-6 text-[0.9375rem] font-semibold text-on-button transition-transform hover:-translate-y-0.5'
 const secondaryButton =
-    'inline-flex h-13 items-center rounded-xl border border-line-strong bg-surface px-6 font-semibold transition-transform hover:-translate-y-0.5'
+    'inline-flex h-13 items-center rounded-xl border border-line-strong bg-surface px-[1.375rem] text-[0.9375rem] font-semibold transition-transform hover:-translate-y-0.5'
 const card = 'rounded-card border border-line bg-surface transition duration-300 hover:-translate-y-1 hover:shadow-lg'
-const eyebrow = 'text-sm font-semibold tracking-[0.08em] text-accent-text uppercase'
-const sectionTitle = 'font-display text-4xl leading-tight font-medium tracking-tight sm:text-[2.6rem]'
+const eyebrow = 'text-[0.8125rem] font-semibold tracking-[0.08em] text-accent-text uppercase'
+const sectionTitle = 'font-display text-4xl leading-[1.1] font-medium tracking-display sm:text-[2.625rem]'
 
 function Landing() {
     const { user } = useAuth()
@@ -55,12 +55,12 @@ function Landing() {
                             </Link>
                         ) : (
                             <>
-                                <Link to="/login" className="inline-flex h-11 items-center px-3 text-sm font-medium">
+                                <Link to="/login" className="inline-flex h-11 items-center px-3.5 text-sm font-medium">
                                     Log in
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="inline-flex h-11 items-center rounded-xl bg-button px-4 text-sm font-semibold text-on-button"
+                                    className="inline-flex h-11 items-center rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button"
                                 >
                                     Create free account
                                 </Link>
@@ -74,14 +74,14 @@ function Landing() {
                     <div className="flex min-w-0 flex-[1_1_26rem] flex-col gap-6">
                         <span
                             data-hero
-                            className="inline-flex items-center gap-2 self-start rounded-full bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent-text"
+                            className="inline-flex items-center gap-2 self-start rounded-full bg-accent-soft px-3 py-1.5 text-[0.8125rem] font-semibold text-accent-text"
                         >
                             <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                             A free job application tracker
                         </span>
                         <h1
                             data-hero
-                            className="font-display text-5xl leading-[1.02] font-medium tracking-tight sm:text-7xl"
+                            className="font-display text-[clamp(2.75rem,6vw,4.75rem)] leading-[1.02] font-medium tracking-[-0.03em]"
                         >
                             Every application is a step on your{' '}
                             <em className="text-accent">trajectory.</em>
@@ -106,7 +106,7 @@ function Landing() {
                                 </>
                             )}
                         </div>
-                        <span data-hero className="text-sm text-muted">
+                        <span data-hero className="text-[0.8125rem] text-muted">
                             Free to use. Only you can see your applications.
                         </span>
                     </div>
@@ -122,9 +122,9 @@ function Landing() {
                     <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         {STEPS.map((step) => (
                             <li key={step.number} data-reveal className={`${card} flex flex-col gap-3 p-7`}>
-                                <span className="font-display text-4xl text-accent">{step.number}</span>
-                                <h3 className="text-lg font-semibold">{step.title}</h3>
-                                <p className="leading-relaxed text-muted">{step.text}</p>
+                                <span className="font-display text-[2.125rem] text-accent">{step.number}</span>
+                                <h3 className="text-[1.1875rem] font-semibold">{step.title}</h3>
+                                <p className="text-[0.9375rem] leading-relaxed text-muted">{step.text}</p>
                             </li>
                         ))}
                     </ol>
@@ -162,7 +162,7 @@ function Landing() {
                             title="Your search at a glance"
                             text="A dashboard with what's active, how far applications get, and what changed recently."
                         >
-                            <div aria-hidden="true" className="font-display flex gap-5 text-4xl">
+                            <div aria-hidden="true" className="font-display flex gap-5 text-[2.375rem]">
                                 <span>24</span>
                                 <span>16</span>
                                 <span className="text-accent">1</span>
@@ -173,7 +173,7 @@ function Landing() {
 
                 {/* Final call to action */}
                 <section data-reveal className="flex flex-col items-center gap-5 pb-24 text-center">
-                    <h2 className="font-display max-w-3xl text-4xl leading-tight font-medium tracking-tight sm:text-5xl">
+                    <h2 className="font-display max-w-3xl text-[clamp(2.25rem,5vw,3.375rem)] leading-[1.08] font-medium tracking-display">
                         Your next application is a step forward.
                     </h2>
                     {user ? (
@@ -182,7 +182,7 @@ function Landing() {
                         </Link>
                     ) : (
                         <>
-                            <p className="text-lg text-muted">Start tracking it in under a minute.</p>
+                            <p className="text-[1.0625rem] text-muted">Start tracking it in under a minute.</p>
                             <Link to="/register" className={primaryButton}>
                                 Create a free account
                             </Link>
@@ -190,7 +190,7 @@ function Landing() {
                     )}
                 </section>
 
-                <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line py-6 text-sm text-muted">
+                <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-[1.375rem] pb-8 text-[0.8125rem] text-muted">
                     <span>Trajectory · Built with Spring Boot and React</span>
                     <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="font-medium hover:text-ink">
                         View the code on GitHub ↗
@@ -214,8 +214,8 @@ function Feature({ title, text, children }: { title: string; text: string; child
     return (
         <article data-reveal className={`${card} flex flex-col gap-3.5 p-7`}>
             {children}
-            <h3 className="text-lg font-semibold">{title}</h3>
-            <p className="leading-relaxed text-muted">{text}</p>
+            <h3 className="text-[1.1875rem] font-semibold">{title}</h3>
+            <p className="text-[0.9375rem] leading-relaxed text-muted">{text}</p>
         </article>
     )
 }
@@ -249,7 +249,7 @@ function AppPreview() {
                             <div className="relative flex flex-col gap-0.5">
                                 <span className="text-sm font-semibold">Full Stack Developer</span>
                                 <span className="text-xs text-muted">Orbit Systems</span>
-                                <span className="text-[11px] text-muted">Tech Resume · v3</span>
+                                <span className="text-[0.6875rem] text-muted">Tech Resume · v3</span>
                             </div>
                         </div>
                         <MiniCard title="Software Engineer I" company="Northwind" />
@@ -284,7 +284,7 @@ function AppPreview() {
                             <circle cx="426" cy="14" r="8" className="fill-accent" />
                         </g>
                     </svg>
-                    <div className="flex justify-between text-[11px] text-muted">
+                    <div className="flex justify-between text-[0.6875rem] text-muted">
                         <span>Saved</span>
                         <span>Applied</span>
                         <span>Interview</span>

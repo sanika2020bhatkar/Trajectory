@@ -105,13 +105,15 @@ The redesign of what already exists, plus animations. No new features or backend
 | D2 | Landing page redesign (moved up from the end at Sanika's request): hero with an animated app preview, how it works, three feature cards, status colour tokens (the "How it's built", theme and privacy blocks were removed at Sanika's request) | Done |
 | D3 | Sidebar layout (slide-in menu on phones), account menu in the sidebar footer, pages open at the top | Done |
 | D4 | One Settings page with tabs: Profile, Security, Appearance (replaces Profile and Security; old URLs redirect) | Done |
-| D5 | Dashboard redesign | Next |
-| D6 | Applications list redesign (status filter chips, table) | |
-| D7 | Application details redesign (progress bar, history, resume card) and the Change status dialog | |
+| D5 | Dashboard redesign (four totals, pipeline columns, applications per week, recent activity) | Done |
+| D6 | Applications list redesign (status chips with counts, table, page numbers); sidebar search (Ctrl K), counts and Pipeline shortcuts | Done |
+| D7 | Application details redesign (progress bar, history, resume card) and the Change status dialog | Next |
 | D8 | Add/Edit form and Resumes page redesign | |
 | D9 | Log in and register, final animation and dark mode pass, merge and go live | |
 
-v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
+v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Fonts and sizes follow the designs: Fraunces headings at weight 500 with letter-spacing -0.02em (`tracking-display`), Inter for everything else at the designs' sizes (labels 13 px semibold, inputs 44 px tall with 15 px text and 10 px corners), and the designs' logo (a rounded badge with a rising line and "Trajectory" in Inter bold; orange badge on dark panels). Every size is written in rem (design px / 16), and `html { font-size: 87.5% }` in `index.css` scales the whole app to 87.5% of the designs, at Sanika's request; that one number is the app's zoom. Pages fill the whole width beside the sidebar (up to 120rem, then centred), not the designs' 1180 px artboard width, at Sanika's request.
+
+Dashboard and Applications use only data the API already has (no backend change in v1.2). So a few things in the designs are left out or reworded: interview dates ("Next: Tue, 15 Dec"), offer reply-by dates, the Resume column and resume lines on cards (the list endpoint doesn't return the resume), the List/Board switch, and "My details" in the sidebar (v1.3). The counts come from `/dashboard/summary`, which Layout loads on every page change (`useLiveSummary`). "Active" means every status that isn't closed, so its hint says "Still in play" rather than the design's "Applied, in progress, interview". Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
 
 Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5); an "applications per week" chart.
 

@@ -5,10 +5,10 @@ import type { ReactNode } from 'react'
 // A white card with a title and a one-line description.
 export function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
     return (
-        <section className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5 sm:p-6">
+        <section className="flex flex-col gap-[1.125rem] rounded-panel border border-line bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-semibold">{title}</h2>
-                <p className="text-sm text-muted">{description}</p>
+                <h2 className="text-[1.0625rem] font-semibold">{title}</h2>
+                <p className="text-[0.8125rem] text-muted">{description}</p>
             </div>
             {children}
         </section>
@@ -33,4 +33,4 @@ export function FormError({ message }: { message: string }) {
 }
 
 export const saveButtonClass =
-    'h-11 rounded-xl bg-button px-5 font-semibold text-on-button transition-opacity hover:opacity-90 disabled:opacity-60'
+    'h-11 rounded-[0.625rem] bg-button px-[1.125rem] text-sm font-semibold text-on-button transition-opacity hover:opacity-90 disabled:opacity-60'

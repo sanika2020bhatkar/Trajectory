@@ -49,7 +49,7 @@ function Login() {
         <AuthLayout>
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
-                    <h2 className="font-display text-4xl font-bold">Welcome back</h2>
+                    <h2 className="font-display text-[2rem] font-medium tracking-display sm:text-4xl">Welcome back</h2>
                     <p className="text-muted">Log in to pick up where you left off.</p>
                 </div>
 

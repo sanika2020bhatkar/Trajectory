@@ -13,9 +13,9 @@ function SecurityTab() {
     return (
         <div className="flex flex-col gap-5">
             <PasswordCard />
-            <section className="flex flex-col gap-2 rounded-card bg-surface-2 p-5 sm:p-6">
-                <h2 className="font-semibold">Staying safe</h2>
-                <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted">
+            <section className="flex flex-col gap-2 rounded-panel bg-surface-2 px-6 py-5">
+                <h2 className="text-[0.9375rem] font-semibold">Staying safe</h2>
+                <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-ink-soft">
                     <li>Use a password you don't use anywhere else.</li>
                     <li>Log out when you're done on a shared or public computer.</li>
                     <li>You're signed out automatically after an hour, so an open tab doesn't stay logged in forever.</li>

@@ -1,21 +1,17 @@
 import type { ApplicationStatus } from '../types/api'
 import { STATUS_LABELS } from '../utils/labels'
+import { STATUS_STYLE } from '../utils/statusStyle'
 
-// The burnt-orange pop is kept for the statuses worth celebrating.
-const HIGHLIGHT: ApplicationStatus[] = ['INTERVIEW', 'OFFER_RECEIVED', 'HIRED']
-const CLOSED: ApplicationStatus[] = ['NOT_SELECTED', 'WITHDRAWN']
-
+// A small pill with a coloured dot, in the status's own colours (from the designs).
 function StatusBadge({ status }: { status: ApplicationStatus }) {
-    const style = HIGHLIGHT.includes(status)
-        ? 'bg-accent-soft font-semibold text-accent-text'
-        : CLOSED.includes(status)
-            ? 'bg-surface-2 text-muted'
-            : 'border border-line-strong'
-
+    const style = STATUS_STYLE[status]
     return (
-        <span className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-sm whitespace-nowrap ${style}`}>
-      {STATUS_LABELS[status]}
-    </span>
+        <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.75rem] font-semibold whitespace-nowrap ${style.soft} ${style.ink}`}
+        >
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${style.dot}`} />
+            {STATUS_LABELS[status]}
+        </span>
     )
 }
 

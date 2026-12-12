@@ -75,7 +75,7 @@ function Register() {
         <AuthLayout>
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
-                    <h2 className="font-display text-4xl font-bold">Create your account</h2>
+                    <h2 className="font-display text-[2rem] font-medium tracking-display sm:text-4xl">Create your account</h2>
                     <p className="text-muted">Start tracking every application in one place.</p>
                 </div>
 
