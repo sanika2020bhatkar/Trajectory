@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 and v1.1 are complete and deployed. Now building v1.2.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0, v1.1 and v1.2 are complete and deployed. Next: v1.3.
 
 ## How to work with Sanika
 
@@ -78,6 +78,8 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Current status
 
+v1.2 is complete and live: the "Workspace" redesign of every page (sidebar layout, Settings with tabs, new Dashboard, Applications, details, form, Resumes, Log in and Register) with GSAP animations. Frontend only; no backend or database changes.
+
 v1.1 is complete and live (resumes with versions, a resume per application, side-by-side PDF preview, Security page, avatar account menu). 78 backend unit tests pass. The design is in the docs (SRS 6.6 and BR-10–14, database-design 3.5–3.8, api-design section 9).
 
 | Step | Build | Status |
@@ -95,7 +97,7 @@ v1.1 decisions: resume files are stored in the database (Render has no permanent
 
 Workflow for each release: build on a Git branch named after the release (for example `v1.2`), push it, and merge into `main` only when the release is finished. Render deploys only `main`. A branch with new migrations must not be mixed with `main` on the local database.
 
-### v1.2 Quality and Motion (in progress, branch `v1.2`)
+### v1.2 Quality and Motion (complete, merged into `main`)
 
 The redesign of what already exists, plus animations. No new features or backend changes. The chosen design is the "Workspace" direction on the claude.ai design canvas "Trajectory redesign concepts": a calm, Notion-like look with a left sidebar (a slide-in menu on phones) and one Settings page with tabs.
 
@@ -109,13 +111,13 @@ The redesign of what already exists, plus animations. No new features or backend
 | D6 | Applications list redesign (status chips with counts, table, page numbers); sidebar search (Ctrl K), counts and Pipeline shortcuts | Done |
 | D7 | Application details redesign (breadcrumb, progress bar that fills in, facts, history newest first, "Resume sent" card) and the Change status and Delete dialogs | Done |
 | D8 | Add/Edit form (resume card with preview on the right) and Resumes page (one open resume card with its versions, a ⋯ menu for Rename and Delete); shared `Breadcrumb`; `PageHeader` removed; `color-scheme` set so the date picker icon, scrollbars and dropdown lists follow the theme | Done |
-| D9 | Log in and register, final animation and dark mode pass, merge and go live | Next |
+| D9 | Log in and Register redesign (rising path that draws itself), 404 page, final check of every page in light, dark, phone and reduced motion, full Docker test, merge into `main` and live check | Done |
 
 v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Fonts and sizes follow the designs: Fraunces headings at weight 500 with letter-spacing -0.02em (`tracking-display`), Inter for everything else at the designs' sizes (labels 13 px semibold, inputs 44 px tall with 15 px text and 10 px corners), and the designs' logo (a rounded badge with a rising line and "Trajectory" in Inter bold; orange badge on dark panels). Every size is written in rem (design px / 16), and `html { font-size: 87.5% }` in `index.css` scales the whole app to 87.5% of the designs, at Sanika's request; that one number is the app's zoom. Pages fill the whole width beside the sidebar (up to 120rem, then centred), not the designs' 1180 px artboard width, at Sanika's request.
 
 Dashboard and Applications use only data the API already has (no backend change in v1.2). So a few things in the designs are left out or reworded: interview dates ("Next: Tue, 15 Dec"), offer reply-by dates, the Resume column and resume lines on cards (the list endpoint doesn't return the resume), the List/Board switch, and "My details" in the sidebar (v1.3). On the details page the "Next interview" card is left out (no interview dates yet); Delete stays as a quiet text button and the Job description card is kept. For Not selected and Withdrawn, the progress bar fills up to the stage the application left from (read from its history) and says "Ended as … after …". The counts come from `/dashboard/summary`, which Layout loads on every page change (`useLiveSummary`). "Active" means every status that isn't closed, so its hint says "Still in play" rather than the design's "Applied, in progress, interview". Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
 
-Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5); an "applications per week" chart.
+Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5).
 
 Roadmap after v1.2 (order changed on 12 Dec 2026: My Details before Auto-fill):
 - v1.3 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.

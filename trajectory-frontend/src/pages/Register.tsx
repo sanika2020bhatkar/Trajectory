@@ -72,15 +72,15 @@ function Register() {
     }
 
     return (
-        <AuthLayout>
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-                <div className="flex flex-col gap-2">
-                    <h2 className="font-display text-[2rem] font-medium tracking-display sm:text-4xl">Create your account</h2>
-                    <p className="text-muted">Start tracking every application in one place.</p>
+        <AuthLayout story="Every application is a step on your trajectory.">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full max-w-[25rem] flex-col gap-[1.125rem]">
+                <div className="flex flex-col gap-1.5">
+                    <h1 className="font-display text-[2rem] font-medium tracking-display sm:text-[2.25rem]">Create your account</h1>
+                    <p className="text-[0.9375rem] text-muted">Start tracking every application in one place.</p>
                 </div>
 
                 {formError && (
-                    <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                    <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                         {formError}
                     </p>
                 )}
@@ -101,6 +101,7 @@ function Register() {
                     <input
                         type="email"
                         autoComplete="email"
+                        placeholder="you@example.com"
                         className={inputClass}
                         aria-invalid={errors.email ? true : undefined}
                         {...register('email', {
@@ -141,7 +142,7 @@ function Register() {
                         })}
                     />
                     {passwordsMatch && !errors.confirmPassword && (
-                        <span role="status" className="text-sm font-medium text-ink">
+                        <span role="status" className="text-[0.8125rem] font-medium text-green-ink">
                             ✓ Passwords match
                         </span>
                     )}
@@ -150,14 +151,14 @@ function Register() {
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="h-13 rounded-full bg-button font-semibold text-on-button disabled:opacity-60"
+                    className="h-12 rounded-[0.625rem] bg-button text-[0.9375rem] font-semibold text-on-button disabled:opacity-60"
                 >
                     {isSubmitting ? 'Creating account…' : 'Create account'}
                 </button>
 
-                <p className="text-center text-muted">
+                <p className="text-center text-sm text-muted">
                     Already have an account?{' '}
-                    <Link to="/login" className="font-semibold text-accent-text">
+                    <Link to="/login" className="font-semibold text-accent-text hover:underline">
                         Log in
                     </Link>
                 </p>

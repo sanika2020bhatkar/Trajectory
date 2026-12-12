@@ -46,20 +46,20 @@ function Login() {
     }
 
     return (
-        <AuthLayout>
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
-                <div className="flex flex-col gap-2">
-                    <h2 className="font-display text-[2rem] font-medium tracking-display sm:text-4xl">Welcome back</h2>
-                    <p className="text-muted">Log in to pick up where you left off.</p>
+        <AuthLayout story="Pick up your search right where you left it.">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex w-full max-w-[25rem] flex-col gap-[1.125rem]">
+                <div className="flex flex-col gap-1.5">
+                    <h1 className="font-display text-[2rem] font-medium tracking-display sm:text-[2.25rem]">Welcome back</h1>
+                    <p className="text-[0.9375rem] text-muted">Log in to see your applications.</p>
                 </div>
 
                 {state.registered && !formError && (
-                    <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                    <p role="status" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                         Account created. Log in to get started.
                     </p>
                 )}
                 {formError && (
-                    <p role="alert" className="rounded-2xl bg-accent-soft px-4 py-3 font-medium text-accent-text">
+                    <p role="alert" className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
                         {formError}
                     </p>
                 )}
@@ -68,6 +68,7 @@ function Login() {
                     <input
                         type="email"
                         autoComplete="email"
+                        placeholder="you@example.com"
                         className={inputClass}
                         aria-invalid={errors.email ? true : undefined}
                         {...register('email', { required: 'Email is required.' })}
@@ -85,15 +86,15 @@ function Login() {
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="h-13 rounded-full bg-button font-semibold text-on-button disabled:opacity-60"
+                    className="h-12 rounded-[0.625rem] bg-button text-[0.9375rem] font-semibold text-on-button disabled:opacity-60"
                 >
                     {isSubmitting ? 'Logging in…' : 'Log in'}
                 </button>
 
-                <p className="text-center text-muted">
+                <p className="text-center text-sm text-muted">
                     New here?{' '}
-                    <Link to="/register" className="font-semibold text-accent-text">
-                        Create an account
+                    <Link to="/register" className="font-semibold text-accent-text hover:underline">
+                        Create a free account
                     </Link>
                 </p>
             </form>

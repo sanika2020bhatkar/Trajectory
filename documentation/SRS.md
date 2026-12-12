@@ -220,7 +220,7 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (v1.2). | L |
+| FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (v1.4). | L |
 | FR-DET-01 | My Details: quick details, certifications, projects and experience with copy buttons (v1.3). | L |
 | FR-INT-01 | Add, edit and delete interview rounds per application (round name, date/time, type, meeting link, notes, outcome). | L |
 | FR-EXP-01 | Export the user's applications to CSV. | L |
@@ -440,3 +440,4 @@ v1.0 is complete when all of the following are true:
 | 1.0.4 | 5 Nov 2026 | Sanika Bhatkar | Java version changed from 21 to 25 (LTS) |
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | v1.1 scope: resumes with versions, resume per application, PDF preview (6.6, BR-10–14), Security page (FR-AUTH-08); roadmap for v1.2 auto-fill and v1.3 My Details |
 | 1.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 Quality and Motion: roadmap reordered (v1.2 redesign, v1.3 My Details, v1.4 Auto-fill, v1.5 Contacts); Settings page with tabs (FR-AUTH-08, FR-UI-02) |
+| 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | FR-AUTO-01 moved to v1.4 to match the roadmap |
