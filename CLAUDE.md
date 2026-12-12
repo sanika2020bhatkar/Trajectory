@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 (backend + frontend) is complete and deployed. Now building v1.1.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 and v1.1 are complete and deployed. Next: v1.2.
 
 ## How to work with Sanika
 
@@ -73,30 +73,33 @@ docker-compose.yml      MySQL + backend + frontend
 
 - Backend steps 1–10: done (project, migrations, entities, JWT auth, CRUD, status changes and history, search/filter/sort/pagination, dashboard, tests and Swagger, Docker).
 - Frontend steps F1–F10: done (setup and design tokens, routing and layout, login/register, applications list, add/edit form, details with status changes and history, dashboard, profile with theme, polish and landing page, Docker with Nginx).
+- v1.1 steps R1–R8: done (resumes, see Current status).
 - Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-v1.0 is complete and live. 46 backend unit tests pass.
-
-Now building v1.1. The design is in the docs (SRS 6.6 and BR-10–14, database-design 3.5–3.8, api-design section 9).
+v1.1 is complete and live (resumes with versions, a resume per application, side-by-side PDF preview, Security page, avatar account menu). 78 backend unit tests pass. The design is in the docs (SRS 6.6 and BR-10–14, database-design 3.5–3.8, api-design section 9).
 
 | Step | Build | Status |
 |---|---|---|
 | R1 | v1.1 design in the four docs | Done |
-| R2 | Backend: file storage, resumes with versions (migrations V4, V5, endpoints, tests) | Next |
-| R3 | Backend: link a resume version to applications, "required except Saved", Saved → Applied asks for one (V6, tests) | |
-| R4 | Frontend: Resumes page (create, new version, preview, rename, delete) | |
-| R5 | Frontend: resume picker and upload in the Add/Edit form, side-by-side PDF preview | |
-| R6 | Frontend: resume on the details page, Change status dialog asks for a resume | |
-| R7 | Frontend: Security page (Change password moves off Profile) | |
-| R8 | Nginx upload limit, deploy, live check | |
+| R2 | Backend: file storage, resumes with versions (migrations V4, V5, endpoints, tests) | Done |
+| R3 | Backend: link a resume version to applications, "required except Saved", Saved → Applied asks for one (V6, tests) | Done |
+| R4 | Frontend: Resumes page (create, new version, preview, rename, delete) | Done |
+| R5 | Frontend: resume picker and upload in the Add/Edit form, side-by-side PDF preview | Done |
+| R6 | Frontend: resume on the details page, Change status dialog asks for a resume (pre-selects the latest version of the most recently updated resume) | Done |
+| R7 | Frontend: Security page (Change password moves off Profile), avatar account menu | Done |
+| R8 | Nginx upload limit (`client_max_body_size 3m`), full Docker test, merge `v1.1` into `main`, live check | Done |
 
-v1.1 decisions: resume files are stored in the database (Render has no permanent disk), in a generic `stored_files` table that v1.3 reuses. PDF only, max 2 MB, checked by content. Max 10 resumes and 10 versions each. Applications link to an exact version. Deleting a version never deletes applications.
+v1.1 decisions: resume files are stored in the database (Render has no permanent disk), in a generic `stored_files` table that later features reuse. PDF only, max 2 MB, checked by content. Max 10 resumes and 10 versions each. Applications link to an exact version. Deleting a version never deletes applications.
+
+Workflow for each release: build on a Git branch named after the release (for example `v1.2`), push it, and merge into `main` only when the release is finished. Render deploys only `main`. A branch with new migrations must not be mixed with `main` on the local database.
 
 Roadmap after v1.1:
-- v1.2 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Needs approval for the Anthropic Java SDK dependency.
-- v1.3 My Details: quick details as label + value with copy buttons, certifications (ID, dates, expiry, PDF), projects, experience. Must not store government ID numbers or passwords for other sites.
+- v1.2 Quality and Motion: an overall visual redesign (Sanika feels the UI looks too simple; concepts on the design canvas first) and animations with GSAP (agreed). Everyday polish stays in CSS/Tailwind. Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are undecided: show a demo first and ask before adding any.
+- v1.3 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with guidance notes, structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Highlight auto-filled fields and never overwrite fields the user typed. Needs approval for the Anthropic Java SDK dependency.
+- v1.4 My Details: quick details as label + value with copy buttons, certifications (ID, dates, expiry, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+- v1.5 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
 
 ## Notes
 
@@ -107,7 +110,7 @@ Roadmap after v1.1:
 - `TrajectoryProjectApplicationTests.contextLoads` needs a real MySQL and the env vars; run unit tests with `-Dtest=...` when those aren't set.
 - Local run: IntelliJ with env vars in the run configuration and the Windows `MySQL91` service started (it doesn't always start after a reboot: "Connection refused" means start it in Services). Frontend: `npm run dev` in `trajectory-frontend` (port 5173).
 - Docker run: `docker compose up --build` from the repo root with a root `.env`; Docker Desktop must be running. App on http://localhost:5173 (Nginx), API on 8080, Docker MySQL on host port 3307. Local and Docker both use 8080 and 5173, so run one or the other. Each setup has its own database and accounts.
-- Nginx forwards `/api` with `proxy_set_header Host $http_host` (keeps the port, so Spring treats requests as same-origin). The frontend Docker build sets `VITE_API_BASE_URL=/api`.
+- Nginx allows request bodies up to 3 MB (`client_max_body_size`; its default of 1 MB would block resume uploads). Nginx forwards `/api` with `proxy_set_header Host $http_host` (keeps the port, so Spring treats requests as same-origin). The frontend Docker build sets `VITE_API_BASE_URL=/api`.
 - `package-lock.json` must list all platforms. If it is regenerated, delete `node_modules` and `package-lock.json` first, then `npm install`, or the Linux Docker build fails.
 - Deployment settings (values live only on Render): backend env vars `DB_URL` (`jdbc:mysql://<TiDB host>:4000/trajectory?sslMode=VERIFY_IDENTITY`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (separate from local), `JWT_EXPIRATION_MINUTES`, `APP_TIMEZONE`, `CORS_ALLOWED_ORIGIN` (the static site's exact URL, no trailing slash), `PORT=8080`; health check `/actuator/health`. Static site: root `trajectory-frontend`, build `npm ci && npm run build`, publish `dist`, env `VITE_API_BASE_URL` (the backend's exact URL + `/api`; it is baked in at build time, so changing it needs a rebuild) and `NODE_VERSION=24`; rewrite rule `/*` → `/index.html`. Render may add letters to service names (the backend is `trajectory-api-xs0n`), so always copy URLs from the dashboard.
 - The free Render backend sleeps after 15 minutes idle; the first request then takes about a minute.

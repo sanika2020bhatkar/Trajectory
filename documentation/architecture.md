@@ -203,7 +203,8 @@ src/
 │                           ApplicationForm, ApplicationDetails, Resumes, Profile, Security, NotFound
 ├── components/             Shared UI: Layout, StatusBadge, Pagination, ConfirmDialog, EmptyState,
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
-│                           ResumePicker, UploadResumeDialog, PdfPreview (v1.1)
+│                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard,
+│                           AccountMenu (v1.1: avatar menu with Profile, Security, theme, Log out)
 ├── types/                  TypeScript types matching the API data shapes
 └── utils/                  Enum labels, date formatting
 ```
@@ -350,3 +351,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Java version changed from 21 to 25 |
 | 1.1 | 19 Nov 2026 | Sanika Bhatkar | Updated to match the built backend: `trajectory-project` folder, Spring Security's built-in JWT validation, `JwtConfig`, main class name, `mysql:8.4` on host port 3307 |
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | v1.1: `file` and `resume` packages, Resumes and Security pages, resume components, upload limits and PDF preview decisions; frontend tree matches the built app |
+| 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | Added `SettingsCard` and `AccountMenu` (the main nav is Dashboard, Applications, Resumes; Profile, Security, theme and Log out moved into the avatar menu) |
