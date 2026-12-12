@@ -7,7 +7,8 @@ import { useTheme } from '../theme/ThemeContext'
 const itemClass =
     'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium text-ink outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
 
-// Click the avatar circle to open a small menu: Profile, Security, theme and Log out.
+// The account button at the bottom of the sidebar: avatar, name and email. Clicking it opens a
+// small menu above it: Profile, Security, theme and Log out.
 // Closes on a click outside, on Esc, or after choosing an item. Arrow keys move between items.
 function AccountMenu() {
     const { user, logout } = useAuth()
@@ -76,7 +77,7 @@ function AccountMenu() {
                 type="button"
                 onClick={() => setOpen((value) => !value)}
                 onKeyDown={(event) => {
-                    if (event.key === 'ArrowDown' && !open) {
+                    if (event.key === 'ArrowUp' && !open) {
                         event.preventDefault()
                         setOpen(true)
                     }
@@ -84,20 +85,22 @@ function AccountMenu() {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`Account menu for ${user.fullName}`}
-                className={`flex h-11 items-center gap-1.5 rounded-full p-1 pr-2.5 transition-colors hover:bg-surface ${
-                    open || onAccountPage ? 'bg-surface' : ''
+                className={`flex w-full items-center gap-3 rounded-xl border border-line p-2.5 text-left transition-colors hover:bg-surface ${
+                    open || onAccountPage ? 'bg-surface' : 'bg-surface/60'
                 }`}
             >
                 <span
                     aria-hidden="true"
-                    className={`flex size-9 items-center justify-center rounded-full font-semibold ${
-                        onAccountPage ? 'bg-accent text-on-button' : 'bg-surface-2'
-                    }`}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-white"
                 >
                     {user.fullName.charAt(0).toUpperCase()}
                 </span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`}>
-                    <path d="m6 9 6 6 6-6" />
+                <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-semibold">{user.fullName}</span>
+                    <span className="truncate text-xs text-muted">{user.email}</span>
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ml-auto shrink-0 text-muted">
+                    <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />
                 </svg>
             </button>
 
@@ -107,13 +110,8 @@ function AccountMenu() {
                     role="menu"
                     aria-label="Account"
                     onKeyDown={onMenuKeyDown}
-                    className="absolute top-full right-0 z-20 mt-2 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-surface p-2 shadow-xl shadow-black/10"
+                    className="absolute bottom-full left-0 z-20 mb-2 flex w-full min-w-56 flex-col gap-1 rounded-2xl border border-line bg-surface p-2 shadow-xl shadow-black/10"
                 >
-                    <div className="flex flex-col px-3 pt-2 pb-3">
-                        <span className="truncate font-semibold">{user.fullName}</span>
-                        <span className="truncate text-sm text-muted">{user.email}</span>
-                    </div>
-                    <div className="h-px bg-line" role="separator" />
                     <Link to="/profile" role="menuitem" onClick={() => close()} className={itemClass}>
                         <Icon path="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z" />
                         Profile
