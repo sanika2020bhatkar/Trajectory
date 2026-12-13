@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. Now building v1.4 Auto-fill.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. v1.4 Auto-fill was released and then withdrawn; v1.4.1 removes it.
 
 ## How to work with Sanika
 
@@ -57,7 +57,7 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V7 have run locally, in Docker and on TiDB; V8 is new in v1.4).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V8 have run locally, in Docker and on TiDB; V9 is new in v1.4.1 and drops the V8 table).
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -76,23 +76,21 @@ docker-compose.yml      MySQL + backend + frontend
 - v1.1 steps R1–R8: done (resumes, see Current status).
 - v1.2 steps D1–D9: done (redesign and GSAP animations).
 - v1.3 steps U1–U4: done (location suggestions, grouped job sources with Other).
+- v1.4 steps A1–A4: built and deployed (Auto-fill), then withdrawn in v1.4.1.
 - Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-### v1.4 Auto-fill (in progress, branch `v1.4`)
+### v1.4.1 Remove Auto-fill (in progress, branch `v1.4.1`)
 
-Fill the new application form from a job link or a pasted job description, without AI: free, no API key, no new dependency. The design is in the docs (SRS 6.7, NFR-15–16, BR-16–18, 11.3; database-design 3.9 and V8; api-design section 10; architecture 4.3).
+v1.4 Auto-fill was merged into `main` and deployed on 13 Dec 2026, then Sanika decided to remove it: it left the job title and company blank on too many real pages (for example EY's SAP SuccessFactors site) and pasted posts. v1.4.1 takes it out completely and puts the app back to how v1.3 worked.
 
 | Step | Build | Status |
 |---|---|---|
-| A1 | v1.4 design in the four docs; AI auto-fill moved to Later | Done |
-| A2 | Backend: `autofill` package (safe page download, JobPosting data, page-title guess, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, 76 new unit tests (160 pass) | Done |
-| A3 | Backend: accuracy test set (21 made-up postings in the formats of real sites, answer key `answers.json`, `AutofillAccuracyTest`: blanks allowed, wrong values not, at least 75% found; now 84%, 0 wrong). Fixed traps: Naukri "Role:", Indeed "In person", "Hybrid (3 days in office)", "Careers at X" (164 tests pass) | Done |
-| A4 | Frontend: Auto-fill card on the new application form (Job link / Paste text), fills only empty fields, marks them until edited, notes, link fills left today, "Paste text instead" when a page can't be read; not on the Edit form (`AutofillCard`, `api/autofill.ts`) | Done |
-| A5 | Full Docker test, merge `v1.4` into `main`, live check with real career pages (V8 runs on TiDB on the first deploy) | Next |
+| X1 | Remove the `autofill` package, its tests and test set, `AUTOFILL_LIMIT_REACHED`, `app.autofill.daily-limit`, the Auto-fill card and the "Auto-filled" mark; `V9__drop_autofill_usage_table.sql` drops the table (V8 stays, because it has run); docs back to v1.3 with notes (SRS 4.2, database-design migration plan) | Done |
+| X2 | Push `v1.4.1`, merge into `main`, check that V9 runs on TiDB and the live form has no Auto-fill card | Next |
 
-v1.4 decisions: Sanika chose "free only, no AI" over Claude Haiku or Opus. Links are read on the backend with Java's `HttpClient` (no cookies, 10 s, 3 MB, 3 redirects, private addresses refused). JobPosting data (schema.org JSON-LD) is read with Jackson; pages without it get a guess from the page title, site name and text. Pasted text fills the description, and other fields only from labelled lines or one unambiguous keyword (blank rather than wrong). Only empty fields are filled, and nothing is saved automatically. Link fills are limited to 10 per user per day (pasted text is unlimited); failed attempts count. Auto-fill is on the new application form only, not Edit. LinkedIn, Naukri and Indeed pages usually need a login or block apps, so the note asks the user to paste the description instead.
+What v1.4 taught (for a future attempt): free, rule-based reading works when a page has schema.org JobPosting data in JSON-LD (Deloitte worked), but some portals use Microdata (SAP SuccessFactors) or build the page with JavaScript, LinkedIn and Naukri need a login, and pasted posts rarely label the title and company. Sanika wants any future version to be free, give the best possible result, and never be written for one particular job site. Ideas: read all three JobPosting formats (JSON-LD, Microdata, RDFa); tap-to-use suggestions for the title and company in pasted text; AI with a spending cap only if needed. The full v1.4 code is in the Git history (commits 294e993 to 0e4ea47).
 
 ### Earlier releases
 
@@ -152,10 +150,10 @@ Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pip
 
 Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then My Details):
 - v1.3 Form upgrades: done (see above).
-- v1.4 Auto-fill: see above (free, no AI).
+- v1.4 Auto-fill: withdrawn (see v1.4.1 above).
 - v1.5 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
 - v1.6 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
-- Later: AI auto-fill with the Claude API for pages without JobPosting data and for pasted text (needs approval for the Anthropic Java SDK, an API key, a per-user daily limit and a monthly spending cap; Sanika suggested $2 a month).
+- Later: Auto-fill, rethought (see v1.4.1 above). AI with the Claude API only if the free options aren't good enough (needs approval for the Anthropic Java SDK, an API key, a per-user daily limit and a monthly spending cap; Sanika suggested $2 a month).
 
 ## Notes
 
@@ -170,7 +168,7 @@ Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then
 - `package-lock.json` must list all platforms. If it is regenerated, delete `node_modules` and `package-lock.json` first, then `npm install`, or the Linux Docker build fails.
 - Deployment settings (values live only on Render): backend env vars `DB_URL` (`jdbc:mysql://<TiDB host>:4000/trajectory?sslMode=VERIFY_IDENTITY`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (separate from local), `JWT_EXPIRATION_MINUTES`, `APP_TIMEZONE`, `CORS_ALLOWED_ORIGIN` (the static site's exact URL, no trailing slash), `PORT=8080`; health check `/actuator/health`. Static site: root `trajectory-frontend`, build `npm ci && npm run build`, publish `dist`, env `VITE_API_BASE_URL` (the backend's exact URL + `/api`; it is baked in at build time, so changing it needs a rebuild) and `NODE_VERSION=24`; rewrite rule `/*` → `/index.html`. Render may add letters to service names (the backend is `trajectory-api-xs0n`), so always copy URLs from the dashboard.
 - The free Render backend sleeps after 15 minutes idle; the first request then takes about a minute.
-- Auto-fill opens real web pages, which Claude's sandbox can't reach (no internet DNS there), so real career pages are tested on Sanika's laptop or the live site. The address check refuses `localhost`, so a local test page can't be auto-filled either; unit tests use a tiny built-in Java web server instead.
+- Claude's sandbox has no general internet access (no DNS for most sites), so real web pages are tested on Sanika's laptop or the live site.
 - PowerShell: wrap secret values in single quotes (`$` inside double quotes is a variable). Avoid `$` in `.env` values too (Docker Compose treats it the same way).
 - `JAVA_HOME` must point to the Java 25 JDK (it once pointed to Java 17 and broke the Maven build).
 - IntelliJ's Maven sync once failed with "Unable to create injector" (Guice) on the Maven 3.10.0 wrapper; reopening the project from `pom.xml` fixed it. If it returns, set Maven home to Bundled or pin the wrapper to Maven 3.9.16.

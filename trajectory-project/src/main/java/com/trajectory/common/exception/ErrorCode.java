@@ -18,7 +18,6 @@ public enum ErrorCode {
     RESUME_LIMIT_REACHED(HttpStatus.CONFLICT),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE),
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE),
-    AUTOFILL_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final HttpStatus status;

@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import type { Control } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { createApplication, getApplication, listLocations, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import { listResumes, suggestedVersionId } from '../api/resumes'
-import AutofillCard from '../components/AutofillCard'
-import type { AutofillOutcome } from '../components/AutofillCard'
 import Breadcrumb from '../components/Breadcrumb'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
@@ -20,8 +17,6 @@ import type {
     ApplicationDetail,
     ApplicationRequest,
     ApplicationStatus,
-    AutofillFields,
-    AutofillResponse,
     EmploymentType,
     JobSource,
     Resume,
@@ -112,32 +107,6 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
 
 const card = 'rounded-panel border border-line bg-surface'
 
-// The form fields Auto-fill can fill, with the names used in its summary.
-const AUTOFILL_LABELS: Record<keyof AutofillFields, string> = {
-    companyName: 'Company',
-    jobTitle: 'Job title',
-    jobUrl: 'Job posting link',
-    jobDescription: 'Job description',
-    location: 'Location',
-    workMode: 'Work mode',
-    employmentType: 'Employment type',
-    jobSource: 'Where you found it',
-}
-
-type AutofilledValues = Partial<Record<keyof AutofillFields, string>>
-
-// "Auto-filled", shown while the field still holds the value Auto-fill put there (FR-AUTO-05).
-// Editing the field changes its value, so the mark goes away.
-function AutofilledMark({ control, name, value }: { control: Control<FormValues>; name: keyof AutofillFields; value?: string }) {
-    const current = useWatch({ control, name })
-    if (value === undefined || current !== value) return null
-    return (
-        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-accent-text">
-            Auto-filled
-        </span>
-    )
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
         <section className={`${card} flex flex-col gap-4 p-[1.375rem]`}>
@@ -163,8 +132,6 @@ function ApplicationForm() {
     const [autoVersionId, setAutoVersionId] = useState<number | null>(null)
     // Location suggestions: the built-in list at once, then the user's own places in front when they arrive.
     const [locationOptions, setLocationOptions] = useState<string[]>(SUGGESTED_LOCATIONS)
-    // The values Auto-fill put in each field, to mark them until the user edits them.
-    const [autofilled, setAutofilled] = useState<AutofilledValues>({})
 
     const {
         register,
@@ -242,30 +209,6 @@ function ApplicationForm() {
         />
     )
     const resumeWasDeleted = isEdit && original !== null && original.status !== 'SAVED' && original.resume === null
-
-    // Auto-fill: fill only the empty fields and never change what the user typed (BR-16).
-    const applySuggestions = ({ fields }: AutofillResponse): AutofillOutcome => {
-        const filled: string[] = []
-        const kept: string[] = []
-        const nowFilled: AutofilledValues = {}
-        for (const name of Object.keys(AUTOFILL_LABELS) as (keyof AutofillFields)[]) {
-            const suggestion = fields[name]
-            if (suggestion === null || suggestion === '') continue
-            const current = getValues(name)
-            if (current.trim() === '') {
-                setValue(name, suggestion, { shouldDirty: true, shouldValidate: true })
-                nowFilled[name] = suggestion
-                filled.push(AUTOFILL_LABELS[name])
-            } else if (current.trim() !== suggestion) {
-                kept.push(AUTOFILL_LABELS[name])
-            }
-        }
-        setAutofilled((before) => ({ ...before, ...nowFilled }))
-        return { filled, kept }
-    }
-    const mark = (name: keyof AutofillFields) => (
-        <AutofilledMark control={control} name={name} value={autofilled[name]} />
-    )
 
     const goToApplication = (saved: ApplicationDetail) => navigate(`/applications/${saved.id}`)
 
@@ -361,12 +304,9 @@ function ApplicationForm() {
                         </p>
                     )}
 
-                    {/* Auto-fill is for new applications only (FR-AUTO-01). */}
-                    {!isEdit && <AutofillCard onSuggestions={applySuggestions} />}
-
                     <Section title="The job">
                         <div className="grid gap-3.5 sm:grid-cols-2">
-                            <Field label="Company *" error={errors.companyName?.message} mark={mark('companyName')}>
+                            <Field label="Company *" error={errors.companyName?.message}>
                                 <input
                                     className={inputClass}
                                     aria-invalid={errors.companyName ? true : undefined}
@@ -376,7 +316,7 @@ function ApplicationForm() {
                                     })}
                                 />
                             </Field>
-                            <Field label="Job title *" error={errors.jobTitle?.message} mark={mark('jobTitle')}>
+                            <Field label="Job title *" error={errors.jobTitle?.message}>
                                 <input
                                     className={inputClass}
                                     aria-invalid={errors.jobTitle ? true : undefined}
@@ -387,7 +327,7 @@ function ApplicationForm() {
                                 />
                             </Field>
                         </div>
-                        <Field label="Job posting link" error={errors.jobUrl?.message} mark={mark('jobUrl')}>
+                        <Field label="Job posting link" error={errors.jobUrl?.message}>
                             <input
                                 type="url"
                                 placeholder="https://"
@@ -399,7 +339,7 @@ function ApplicationForm() {
                                 })}
                             />
                         </Field>
-                        <Field label="Job description" error={errors.jobDescription?.message} mark={mark('jobDescription')}>
+                        <Field label="Job description" error={errors.jobDescription?.message}>
                             <textarea
                                 rows={4}
                                 placeholder="Paste the job description so you have it later"
@@ -414,7 +354,7 @@ function ApplicationForm() {
 
                     <Section title="Details">
                         <div className="grid gap-3.5 sm:grid-cols-2">
-                            <Field label="Location" error={errors.location?.message} mark={mark('location')}>
+                            <Field label="Location" error={errors.location?.message}>
                                 {/* Suggestions while typing; any other place can still be typed (FR-APP-12). */}
                                 <input
                                     placeholder="Start typing, e.g. Pune"
@@ -432,7 +372,7 @@ function ApplicationForm() {
                                     ))}
                                 </datalist>
                             </Field>
-                            <Field label="Work mode" mark={mark('workMode')}>
+                            <Field label="Work mode">
                                 <Select {...register('workMode')}>
                                     <option value="">Not specified</option>
                                     {Object.entries(WORK_MODE_LABELS).map(([value, label]) => (
@@ -442,7 +382,7 @@ function ApplicationForm() {
                                     ))}
                                 </Select>
                             </Field>
-                            <Field label="Employment type" mark={mark('employmentType')}>
+                            <Field label="Employment type">
                                 <Select {...register('employmentType')}>
                                     <option value="">Not specified</option>
                                     {Object.entries(EMPLOYMENT_TYPE_LABELS).map(([value, label]) => (
@@ -452,7 +392,7 @@ function ApplicationForm() {
                                     ))}
                                 </Select>
                             </Field>
-                            <Field label="Where you found it" mark={mark('jobSource')}>
+                            <Field label="Where you found it">
                                 <Select
                                     {...register('jobSource', {
                                         // Picking Other moves the cursor into its box (after it appears).

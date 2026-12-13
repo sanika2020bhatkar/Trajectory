@@ -38,7 +38,6 @@ erDiagram
   RESUMES ||--|{ RESUME_VERSIONS : versions
   STORED_FILES ||--o| RESUME_VERSIONS : "file of"
   RESUME_VERSIONS |o--o{ JOB_APPLICATIONS : "sent with"
-  USERS ||--o{ AUTOFILL_USAGE : "fills per day"
   USERS {
     bigint id PK
     varchar full_name
@@ -101,11 +100,6 @@ erDiagram
     bigint file_id FK, UK
     timestamp created_at
   }
-  AUTOFILL_USAGE {
-    bigint user_id PK, FK
-    date usage_date PK
-    int fill_count
-  }
 ```
 
 GitHub renders this Mermaid block as a diagram automatically.
@@ -122,7 +116,6 @@ GitHub renders this Mermaid block as a diagram automatically.
 | `resumes` → `resume_versions` | One-to-many | A resume has 1–10 versions (BR-10). |
 | `resume_versions` → `stored_files` | One-to-one | Each version points to exactly one PDF. |
 | `resume_versions` → `job_applications` | One-to-many (optional) | An application links to zero or one version; one version can be used for many applications. |
-| `users` → `autofill_usage` | One-to-many | One row per user per day on which they auto-filled from a link (v1.4, BR-17). |
 
 ---
 
@@ -225,18 +218,6 @@ Index: `idx_resume_user (user_id)`.
 
 Deleting a version or resume: the service deletes the versions' `stored_files` rows; the foreign keys then remove the bytes and the version rows, and set `job_applications.resume_version_id` to NULL.
 
-### 3.9 `autofill_usage` (v1.4)
-
-Counts how many times each user auto-filled from a link on each day (BR-17). Pasted text isn't counted.
-
-| Column | Type | Null | Default | Constraints | Notes |
-|---|---|---|---|---|---|
-| `user_id` | BIGINT | No | | PK (with `usage_date`), FK → `users.id`, ON DELETE CASCADE | |
-| `usage_date` | DATE | No | | PK (with `user_id`) | "Today" in `app.timezone` (BR-04's clock) |
-| `fill_count` | INT | No | 0 | | Link attempts that day, at most 10 |
-
-The service adds one with a single statement (`INSERT … ON DUPLICATE KEY UPDATE fill_count = fill_count + 1`, which MySQL and TiDB both support), so two requests at the same moment can't both slip past the limit. Old rows are small and harmless; they can be cleaned up later.
-
 ---
 
 ## 4. Indexes
@@ -270,7 +251,6 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 | 11 | File bytes in a separate `stored_file_data` table | Listing resumes and versions reads only small rows; the PDF is read only when previewed or downloaded. |
 | 12 | Applications link to a version, not a resume | An application must show exactly what was sent, even after newer versions are uploaded. |
 | 13 | ON DELETE SET NULL for `job_applications.resume_version_id` | Deleting a resume never deletes applications (BR-14). |
-| 14 | Daily auto-fill counts in their own table, keyed by user and date | The limit must survive server restarts (Render restarts the backend when it sleeps), so it can't live in memory. One small row per user per day; no row means zero. |
 
 ---
 
@@ -287,7 +267,8 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V5__create_resumes_tables.sql` | `resumes` and `resume_versions` |
 | `V6__add_resume_version_to_job_applications.sql` | `job_applications.resume_version_id` and its foreign key |
 | `V7__add_job_source_other_to_job_applications.sql` | `job_applications.job_source_other` (v1.3) |
-| `V8__create_autofill_usage_table.sql` | `autofill_usage` (v1.4) |
+| `V8__create_autofill_usage_table.sql` | `autofill_usage`, the daily limit for Auto-fill (v1.4) |
+| `V9__drop_autofill_usage_table.sql` | Drops `autofill_usage` again: Auto-fill was withdrawn in v1.4.1 |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
@@ -312,4 +293,4 @@ Each item below will be a new migration.
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | Stored files, resumes and versions (3.5–3.8), `job_applications.resume_version_id`, migrations V4–V6, decisions 9–13 |
 | 1.1.1 | 7 Dec 2026 | Sanika Bhatkar | `resumes.last_version_number`, so version numbers are never reused (BR-13) |
 | 1.2 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `job_applications.job_source_other` (V7), new `job_source` values |
-| 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.4: `autofill_usage` (3.9, V8), decision 14 |
+| 1.2.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4 and v1.4.1: V8 created `autofill_usage`, V9 dropped it when Auto-fill was withdrawn |
