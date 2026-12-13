@@ -89,8 +89,8 @@ One page, "My Details", for everything Sanika types again and again into job app
 | Step | Build | Status |
 |---|---|---|
 | M1 | v1.5 design in the four docs | Done |
-| M2 | Backend: quick details (V10, endpoints 23–27, reorder) and `SensitiveDataGuard` (BR-20), tests | Next |
-| M3 | Backend: certifications (V11, endpoints 28–34), certificate files PDF/JPG/PNG, expiry status, tests | |
+| M2 | Backend: quick details (V10, endpoints 23–27, reorder) and `SensitiveDataGuard` (BR-20), 54 new unit tests (138 pass) | Done |
+| M3 | Backend: certifications (V11, endpoints 28–34), certificate files PDF/JPG/PNG, expiry status, tests || Next |
 | M4 | Backend: projects and experience (V12, endpoints 35–42), months as `yyyy-MM`, tests | |
 | M5 | Frontend: My Details page with tabs, sidebar link, `CopyButton`, Quick details tab | |
 | M6 | Frontend: Certifications tab (file upload, PDF or image preview, Expired / Expires soon) | |
