@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0, v1.1 and v1.2 are complete and deployed. Now building v1.3.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. Next: v1.4 Auto-fill.
 
 ## How to work with Sanika
 
@@ -57,7 +57,7 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V6 have run locally, in Docker and on TiDB; V7 is new in v1.3).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V7 have run locally, in Docker and on TiDB).
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -74,11 +74,13 @@ docker-compose.yml      MySQL + backend + frontend
 - Backend steps 1–10: done (project, migrations, entities, JWT auth, CRUD, status changes and history, search/filter/sort/pagination, dashboard, tests and Swagger, Docker).
 - Frontend steps F1–F10: done (setup and design tokens, routing and layout, login/register, applications list, add/edit form, details with status changes and history, dashboard, profile with theme, polish and landing page, Docker with Nginx).
 - v1.1 steps R1–R8: done (resumes, see Current status).
+- v1.2 steps D1–D9: done (redesign and GSAP animations).
+- v1.3 steps U1–U4: done (location suggestions, grouped job sources with Other).
 - Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-### v1.3 Form upgrades (in progress, branch `v1.3`)
+### v1.3 Form upgrades (complete, merged into `main` on 13 Dec 2026)
 
 Asked for by Sanika after v1.2: a quicker Location box and more "Where you found it" options. The design is in the docs (SRS FR-APP-12, FR-APP-13, BR-15, 6.2.1 and 11.2; database-design 3.2 and V7; api-design 3.3, 3.5, 7.2 and 7.8).
 
@@ -87,7 +89,7 @@ Asked for by Sanika after v1.2: a quicker Location box and more "Where you found
 | U1 | v1.3 design in the four docs; roadmap reordered (v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts) | Done |
 | U2 | Backend: 14 new `JobSource` values, `jobSourceOther` (migration V7, BR-15), `GET /api/applications/locations`, 6 new unit tests (84 pass) | Done |
 | U3 | Frontend: grouped "Where you found it" with an "Other" box (focused when picked; shown on the details page as "Other: …"); location suggestions while typing | Done |
-| U4 | Full Docker test, merge `v1.3` into `main`, live check (V7 runs on TiDB on the first deploy) | Next |
+| U4 | Full Docker test, merge `v1.3` into `main`, live check (V7 runs on TiDB on the first deploy) | Done |
 
 v1.3 decisions: location suggestions use a native `<datalist>` (no new library): the user's own past locations first, then a built-in list of Indian cities and "Remote" in `utils/locations.ts`. No external places service (no key, no cost). The "Other" text is optional, at most 100 characters, and cleared when another source is chosen. Job source options are grouped: job portals, direct (company website, referral, recruiter), campus and events, social and communities, then Other.
 
@@ -135,7 +137,7 @@ Dashboard and Applications use only data the API already has (no backend change 
 Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.6).
 
 Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then My Details):
-- v1.3 Form upgrades: see above.
+- v1.3 Form upgrades: done (see above).
 - v1.4 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with guidance notes, structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Highlight auto-filled fields and never overwrite fields the user typed. Needs approval for the Anthropic Java SDK dependency.
 - v1.5 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
 - v1.6 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
