@@ -43,7 +43,28 @@ export type ApplicationStatus =
 
 export type WorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE'
 
-export type JobSource = 'LINKEDIN' | 'NAUKRI' | 'COMPANY_WEBSITE' | 'REFERRAL' | 'INDEED' | 'OTHER'
+// Where the job was found (api-design.md 3.5). Shown in groups by JOB_SOURCE_GROUPS.
+export type JobSource =
+    | 'LINKEDIN'
+    | 'NAUKRI'
+    | 'INDEED'
+    | 'INTERNSHALA'
+    | 'GLASSDOOR'
+    | 'WELLFOUND'
+    | 'INSTAHYRE'
+    | 'FOUNDIT'
+    | 'CUTSHORT'
+    | 'COMPANY_WEBSITE'
+    | 'REFERRAL'
+    | 'RECRUITER'
+    | 'CAMPUS_PLACEMENT'
+    | 'JOB_FAIR'
+    | 'HACKATHON'
+    | 'WHATSAPP_GROUP'
+    | 'TELEGRAM_GROUP'
+    | 'X_TWITTER'
+    | 'COMMUNITY'
+    | 'OTHER'
 
 export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'INTERNSHIP' | 'CONTRACT'
 
@@ -78,6 +99,7 @@ export type ApplicationDetail = {
     location: string | null
     workMode: WorkMode | null
     jobSource: JobSource | null
+    jobSourceOther: string | null // the typed text when jobSource is OTHER (BR-15)
     employmentType: EmploymentType | null
     applicationDate: string | null
     status: ApplicationStatus
@@ -106,6 +128,7 @@ export type ApplicationRequest = {
     location: string | null
     workMode: WorkMode | null
     jobSource: JobSource | null
+    jobSourceOther: string | null // only kept when jobSource is OTHER (BR-15)
     employmentType: EmploymentType | null
     applicationDate: string | null
     status?: ApplicationStatus

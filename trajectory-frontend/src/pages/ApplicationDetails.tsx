@@ -12,7 +12,7 @@ import HistoryTimeline from '../components/HistoryTimeline'
 import PdfPreview from '../components/PdfPreview'
 import { prefersReducedMotion } from '../motion/usePageEnter'
 import type { ApplicationDetail, ApplicationStatus, ErrorResponse, HistoryEntry } from '../types/api'
-import { EMPLOYMENT_TYPE_LABELS, JOB_SOURCE_LABELS, STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
+import { EMPLOYMENT_TYPE_LABELS, jobSourceText, STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
 import { STATUS_STYLE } from '../utils/statusStyle'
 
 // The main path of the progress bar (SRS 9.1). Not selected and Withdrawn are exits from it.
@@ -191,7 +191,7 @@ function ApplicationDetails() {
                         <Fact label="Employment type">
                             {application.employmentType && EMPLOYMENT_TYPE_LABELS[application.employmentType]}
                         </Fact>
-                        <Fact label="Found via">{application.jobSource && JOB_SOURCE_LABELS[application.jobSource]}</Fact>
+                        <Fact label="Found via">{jobSourceText(application.jobSource, application.jobSourceOther)}</Fact>
                         <Fact label="Job posting">
                             {application.jobUrl && (
                                 <a href={application.jobUrl} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">

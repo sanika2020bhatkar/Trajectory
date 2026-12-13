@@ -66,6 +66,12 @@ export async function getHistory(id: string): Promise<HistoryEntry[]> {
     return response.data
 }
 
+// The user's own past locations, most recent first (api-design.md 7.8).
+export async function listLocations(): Promise<string[]> {
+    const response = await api.get<string[]>('/applications/locations')
+    return response.data
+}
+
 export async function deleteApplication(id: string): Promise<void> {
     await api.delete(`/applications/${id}`)
 }

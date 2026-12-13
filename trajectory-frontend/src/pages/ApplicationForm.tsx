@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
-import { createApplication, getApplication, updateApplication } from '../api/applications'
+import { createApplication, getApplication, listLocations, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import { listResumes, suggestedVersionId } from '../api/resumes'
 import Breadcrumb from '../components/Breadcrumb'
@@ -22,8 +22,10 @@ import type {
     Resume,
     WorkMode,
 } from '../types/api'
+import { mergeLocations, SUGGESTED_LOCATIONS } from '../utils/locations'
 import {
     EMPLOYMENT_TYPE_LABELS,
+    JOB_SOURCE_GROUPS,
     JOB_SOURCE_LABELS,
     STATUS_LABELS,
     STATUSES,
@@ -39,6 +41,7 @@ type FormValues = {
     location: string
     workMode: WorkMode | ''
     jobSource: JobSource | ''
+    jobSourceOther: string
     employmentType: EmploymentType | ''
     status: ApplicationStatus
     applicationDate: string
@@ -54,6 +57,7 @@ const EMPTY_FORM: FormValues = {
     location: '',
     workMode: '',
     jobSource: '',
+    jobSourceOther: '',
     employmentType: '',
     status: 'APPLIED',
     applicationDate: todayIso(),
@@ -70,6 +74,7 @@ function toFormValues(application: ApplicationDetail): FormValues {
         location: application.location ?? '',
         workMode: application.workMode ?? '',
         jobSource: application.jobSource ?? '',
+        jobSourceOther: application.jobSourceOther ?? '',
         employmentType: application.employmentType ?? '',
         status: application.status,
         applicationDate: application.applicationDate ?? '',
@@ -89,6 +94,8 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
         location: text(values.location),
         workMode: values.workMode || null,
         jobSource: values.jobSource || null,
+        // BR-15: the typed text only goes with Other.
+        jobSourceOther: values.jobSource === 'OTHER' ? text(values.jobSourceOther) : null,
         employmentType: values.employmentType || null,
         applicationDate: values.applicationDate || null,
         notes: text(values.notes),
@@ -123,6 +130,8 @@ function ApplicationForm() {
     const [resumesError, setResumesError] = useState<string | null>(null)
     const [showMobilePreview, setShowMobilePreview] = useState(false)
     const [autoVersionId, setAutoVersionId] = useState<number | null>(null)
+    // Location suggestions: the built-in list at once, then the user's own places in front when they arrive.
+    const [locationOptions, setLocationOptions] = useState<string[]>(SUGGESTED_LOCATIONS)
 
     const {
         register,
@@ -131,6 +140,7 @@ function ApplicationForm() {
         setError,
         getValues,
         setValue,
+        setFocus,
         control,
         formState: { errors, isSubmitting },
     } = useForm<FormValues>({ defaultValues: EMPTY_FORM, mode: 'onTouched' })
@@ -151,9 +161,23 @@ function ApplicationForm() {
             .catch((error) => setResumesError(toErrorResponse(error).message))
     }, [isEdit, getValues, setValue])
 
+    // The places this user typed before (FR-APP-12). If this fails, the built-in list is still there.
+    useEffect(() => {
+        let ignore = false
+        listLocations()
+            .then((own) => {
+                if (!ignore) setLocationOptions(mergeLocations(own))
+            })
+            .catch(() => {})
+        return () => {
+            ignore = true
+        }
+    }, [])
+
     // Re-render when these change: the preview follows the chosen version, and "required" follows the status.
     const chosenVersionId = useWatch({ control, name: 'resumeVersionId' })
     const chosenStatus = useWatch({ control, name: 'status' })
+    const chosenSource = useWatch({ control, name: 'jobSource' })
 
     // Editing: load the application and fill the form with it.
     useEffect(() => {
@@ -331,14 +355,22 @@ function ApplicationForm() {
                     <Section title="Details">
                         <div className="grid gap-3.5 sm:grid-cols-2">
                             <Field label="Location" error={errors.location?.message}>
+                                {/* Suggestions while typing; any other place can still be typed (FR-APP-12). */}
                                 <input
-                                    placeholder="e.g. Pune"
+                                    placeholder="Start typing, e.g. Pune"
+                                    list="location-suggestions"
+                                    autoComplete="off"
                                     className={inputClass}
                                     aria-invalid={errors.location ? true : undefined}
                                     {...register('location', {
                                         maxLength: { value: 150, message: 'Location must be at most 150 characters.' },
                                     })}
                                 />
+                                <datalist id="location-suggestions">
+                                    {locationOptions.map((place) => (
+                                        <option key={place} value={place} />
+                                    ))}
+                                </datalist>
                             </Field>
                             <Field label="Work mode">
                                 <Select {...register('workMode')}>
@@ -361,15 +393,44 @@ function ApplicationForm() {
                                 </Select>
                             </Field>
                             <Field label="Where you found it">
-                                <Select {...register('jobSource')}>
+                                <Select
+                                    {...register('jobSource', {
+                                        // Picking Other moves the cursor into its box (after it appears).
+                                        onChange: (event) => {
+                                            if (event.target.value === 'OTHER') {
+                                                requestAnimationFrame(() => setFocus('jobSourceOther'))
+                                            }
+                                        },
+                                    })}
+                                >
                                     <option value="">Not specified</option>
-                                    {Object.entries(JOB_SOURCE_LABELS).map(([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
+                                    {JOB_SOURCE_GROUPS.map((group) => (
+                                        <optgroup key={group.label} label={group.label}>
+                                            {group.sources.map((source) => (
+                                                <option key={source} value={source}>
+                                                    {JOB_SOURCE_LABELS[source]}
+                                                </option>
+                                            ))}
+                                        </optgroup>
                                     ))}
+                                    <option value="OTHER">{JOB_SOURCE_LABELS.OTHER}</option>
                                 </Select>
                             </Field>
+                            {/* "Other" opens a box to say where (FR-APP-13, BR-15). */}
+                            {chosenSource === 'OTHER' && (
+                                <div className="sm:col-span-2">
+                                    <Field label="Where did you find it?" error={errors.jobSourceOther?.message}>
+                                        <input
+                                            placeholder="e.g. Alumni newsletter"
+                                            className={inputClass}
+                                            aria-invalid={errors.jobSourceOther ? true : undefined}
+                                            {...register('jobSourceOther', {
+                                                maxLength: { value: 100, message: 'Where you found it must be at most 100 characters.' },
+                                            })}
+                                        />
+                                    </Field>
+                                </div>
+                            )}
                         </div>
                     </Section>
 

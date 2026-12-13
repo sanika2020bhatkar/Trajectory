@@ -32,10 +32,42 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
 export const JOB_SOURCE_LABELS: Record<JobSource, string> = {
     LINKEDIN: 'LinkedIn',
     NAUKRI: 'Naukri',
+    INDEED: 'Indeed',
+    INTERNSHALA: 'Internshala',
+    GLASSDOOR: 'Glassdoor',
+    WELLFOUND: 'Wellfound (AngelList)',
+    INSTAHYRE: 'Instahyre',
+    FOUNDIT: 'Foundit (Monster)',
+    CUTSHORT: 'Cutshort',
     COMPANY_WEBSITE: 'Company website',
     REFERRAL: 'Referral',
-    INDEED: 'Indeed',
+    RECRUITER: 'Recruiter reached out',
+    CAMPUS_PLACEMENT: 'Campus placement',
+    JOB_FAIR: 'Job fair',
+    HACKATHON: 'Hackathon',
+    WHATSAPP_GROUP: 'WhatsApp group',
+    TELEGRAM_GROUP: 'Telegram group',
+    X_TWITTER: 'X (Twitter)',
+    COMMUNITY: 'Discord or Slack community',
     OTHER: 'Other',
+}
+
+// How "Where you found it" groups its options (FR-APP-13). Other comes last, on its own.
+export const JOB_SOURCE_GROUPS: { label: string; sources: JobSource[] }[] = [
+    {
+        label: 'Job portals',
+        sources: ['LINKEDIN', 'NAUKRI', 'INDEED', 'INTERNSHALA', 'GLASSDOOR', 'WELLFOUND', 'INSTAHYRE', 'FOUNDIT', 'CUTSHORT'],
+    },
+    { label: 'Direct', sources: ['COMPANY_WEBSITE', 'REFERRAL', 'RECRUITER'] },
+    { label: 'Campus and events', sources: ['CAMPUS_PLACEMENT', 'JOB_FAIR', 'HACKATHON'] },
+    { label: 'Social and communities', sources: ['WHATSAPP_GROUP', 'TELEGRAM_GROUP', 'X_TWITTER', 'COMMUNITY'] },
+]
+
+// "Other: Alumni newsletter", "LinkedIn", or '' when none was chosen.
+export function jobSourceText(source: JobSource | null, otherText: string | null): string {
+    if (!source) return ''
+    if (source === 'OTHER' && otherText) return `Other: ${otherText}`
+    return JOB_SOURCE_LABELS[source]
 }
 
 export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
