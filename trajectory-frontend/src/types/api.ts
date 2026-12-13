@@ -187,3 +187,27 @@ export type Resume = {
     createdAt: string
     versions: ResumeVersion[] // newest first
 }
+
+// Auto-fill (api-design.md 10.1). Send exactly one of url and text.
+export type AutofillRequest = { url: string } | { text: string }
+
+export type AutofillMethod = 'JOB_POSTING_DATA' | 'PAGE_DETAILS' | 'PASTED_TEXT' | 'NOT_READABLE'
+
+// Every key is always there; null means "not found", so the form leaves that field alone.
+export type AutofillFields = {
+    companyName: string | null
+    jobTitle: string | null
+    location: string | null
+    workMode: WorkMode | null
+    employmentType: EmploymentType | null
+    jobDescription: string | null
+    jobUrl: string | null
+    jobSource: JobSource | null
+}
+
+export type AutofillResponse = {
+    method: AutofillMethod
+    fields: AutofillFields
+    notes: string[]
+    linkFillsLeftToday: number
+}
