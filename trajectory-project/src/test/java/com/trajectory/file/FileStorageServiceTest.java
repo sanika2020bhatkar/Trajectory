@@ -132,4 +132,69 @@ class FileStorageServiceTest {
     private static MockMultipartFile upload(String filename, byte[] bytes) {
         return new MockMultipartFile("file", filename, "application/pdf", bytes);
     }
+
+    private static final byte[] TINY_PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+    private static final byte[] TINY_JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
+
+    private void saveReturnsId() {
+        when(fileRepository.save(any())).thenAnswer(call -> {
+            StoredFile file = call.getArgument(0);
+            ReflectionTestUtils.setField(file, "id", 7L);
+            return file;
+        });
+    }
+
+    @Test
+    @DisplayName("storeCertificateFile (BR-17): PDF, PNG and JPG are saved with their real type and extension")
+    void storesCertificateTypes() {
+        saveReturnsId();
+
+        StoredFile pdf = service.storeCertificateFile(sanika, new MockMultipartFile("file", "aws.pdf", "application/pdf", TINY_PDF));
+        StoredFile png = service.storeCertificateFile(sanika, new MockMultipartFile("file", "badge", "image/png", TINY_PNG));
+        StoredFile jpg = service.storeCertificateFile(sanika, new MockMultipartFile("file", "cert.JPEG", "image/jpeg", TINY_JPEG));
+
+        assertThat(pdf.getContentType()).isEqualTo("application/pdf");
+        assertThat(pdf.getOriginalFilename()).isEqualTo("aws.pdf");
+        assertThat(png.getContentType()).isEqualTo("image/png");
+        assertThat(png.getOriginalFilename()).isEqualTo("badge.png");
+        assertThat(jpg.getContentType()).isEqualTo("image/jpeg");
+        assertThat(jpg.getOriginalFilename()).isEqualTo("cert.JPEG");
+    }
+
+    @Test
+    @DisplayName("storeCertificateFile (BR-17): the type comes from the content, not the name or the browser")
+    void certificateTypeFromContent() {
+        saveReturnsId();
+
+        StoredFile file = service.storeCertificateFile(sanika, new MockMultipartFile("file", "photo.pdf", "application/pdf", TINY_PNG));
+
+        assertThat(file.getContentType()).isEqualTo("image/png");
+        assertThat(file.getOriginalFilename()).isEqualTo("photo.pdf.png");
+    }
+
+    @Test
+    @DisplayName("storeCertificateFile (BR-17): other files, like a GIF or a Word file, are rejected")
+    void rejectsOtherCertificateTypes() {
+        byte[] gif = "GIF89a....".getBytes(StandardCharsets.US_ASCII);
+        byte[] docx = {'P', 'K', 3, 4, 20, 0, 6, 0};
+
+        for (byte[] bytes : new byte[][] {gif, docx}) {
+            assertThatThrownBy(() -> service.storeCertificateFile(sanika, new MockMultipartFile("file", "x.png", "image/png", bytes)))
+                    .isInstanceOf(UnsupportedFileTypeException.class)
+                    .hasMessage("Only PDF, JPG and PNG files are accepted.");
+        }
+        verifyNoInteractions(fileRepository, dataRepository);
+    }
+
+    @Test
+    @DisplayName("storeCertificateFile: over 2 MB is rejected, and an empty upload names all three types")
+    void certificateSizeAndEmpty() {
+        byte[] big = Arrays.copyOf(TINY_PNG, FileStorageService.MAX_FILE_BYTES + 1);
+
+        assertThatThrownBy(() -> service.storeCertificateFile(sanika, new MockMultipartFile("file", "big.png", "image/png", big)))
+                .isInstanceOf(FileTooLargeException.class);
+        assertThatThrownBy(() -> service.storeCertificateFile(sanika, new MockMultipartFile("file", "e.png", "image/png", new byte[0])))
+                .isInstanceOfSatisfying(ValidationFailedException.class, error -> assertThat(error.getFieldErrors())
+                        .containsExactly(new FieldErrorDetail("file", "Choose a PDF, JPG or PNG file to upload.")));
+    }
 }
