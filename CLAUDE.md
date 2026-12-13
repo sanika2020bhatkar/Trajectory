@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. v1.4 Auto-fill was released and then withdrawn; v1.4.1 removes it.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. v1.4 Auto-fill was released and then withdrawn in v1.4.1 (also complete and deployed). Next: v1.5 My Details.
 
 ## How to work with Sanika
 
@@ -57,7 +57,7 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V8 have run locally, in Docker and on TiDB; V9 is new in v1.4.1 and drops the V8 table).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V9 have run locally, in Docker and on TiDB; V9 dropped the V8 table when Auto-fill was removed).
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -76,19 +76,20 @@ docker-compose.yml      MySQL + backend + frontend
 - v1.1 steps R1–R8: done (resumes, see Current status).
 - v1.2 steps D1–D9: done (redesign and GSAP animations).
 - v1.3 steps U1–U4: done (location suggestions, grouped job sources with Other).
-- v1.4 steps A1–A4: built and deployed (Auto-fill), then withdrawn in v1.4.1.
+- v1.4 steps A1–A4: built and deployed (Auto-fill), then withdrawn.
+- v1.4.1 steps X1–X2: done (Auto-fill removed, V9 drops its table).
 - Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-### v1.4.1 Remove Auto-fill (in progress, branch `v1.4.1`)
+### v1.4.1 Remove Auto-fill (complete, merged into `main` on 13 Dec 2026)
 
 v1.4 Auto-fill was merged into `main` and deployed on 13 Dec 2026, then Sanika decided to remove it: it left the job title and company blank on too many real pages (for example EY's SAP SuccessFactors site) and pasted posts. v1.4.1 takes it out completely and puts the app back to how v1.3 worked.
 
 | Step | Build | Status |
 |---|---|---|
 | X1 | Remove the `autofill` package, its tests and test set, `AUTOFILL_LIMIT_REACHED`, `app.autofill.daily-limit`, the Auto-fill card and the "Auto-filled" mark; `V9__drop_autofill_usage_table.sql` drops the table (V8 stays, because it has run); docs back to v1.3 with notes (SRS 4.2, database-design migration plan) | Done |
-| X2 | Push `v1.4.1`, merge into `main`, check that V9 runs on TiDB and the live form has no Auto-fill card | Next |
+| X2 | Push `v1.4.1`, merge into `main`, check that V9 runs on TiDB and the live form has no Auto-fill card | Done (live check passed) |
 
 What v1.4 taught (for a future attempt): free, rule-based reading works when a page has schema.org JobPosting data in JSON-LD (Deloitte worked), but some portals use Microdata (SAP SuccessFactors) or build the page with JavaScript, LinkedIn and Naukri need a login, and pasted posts rarely label the title and company. Sanika wants any future version to be free, give the best possible result, and never be written for one particular job site. Ideas: read all three JobPosting formats (JSON-LD, Microdata, RDFa); tap-to-use suggestions for the title and company in pasted text; AI with a spending cap only if needed. The full v1.4 code is in the Git history (commits 294e993 to 0e4ea47).
 
