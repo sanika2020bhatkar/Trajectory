@@ -92,7 +92,11 @@ final class HtmlText {
         StringBuilder out = new StringBuilder();
         int blankLines = 0;
         boolean previousWasBullet = false;
-        for (String line : s.replace("\r", "").replace(' ', ' ').split("\n", -1)) {
+        // Odd spaces (no-break, narrow, zero-width) that copy-pasted job text is full of
+        String cleaned = s.replace("\r", "")
+                .replaceAll("[\\x{00A0}\\x{2007}\\x{202F}\\x{2000}-\\x{200A}\\x{3000}]", " ")
+                .replaceAll("[\\x{200B}\\x{200C}\\x{200D}\\x{2060}\\x{FEFF}]", "");
+        for (String line : cleaned.split("\n", -1)) {
             String clean = line.replaceAll("[ \\t\\x0B\\f]+", " ").strip();
             if (clean.equals("•")) {
                 continue;

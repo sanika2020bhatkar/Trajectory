@@ -52,4 +52,10 @@ class HtmlTextTest {
         assertThat(HtmlText.toLine("<b>Backend</b>\n  Developer")).isEqualTo("Backend Developer");
         assertThat(HtmlText.toLine("  ")).isNull();
     }
+
+    @Test
+    @DisplayName("no-break, narrow and zero-width spaces don't leave stray spaces")
+    void oddSpaces() {
+        assertThat(HtmlText.tidy("Engineering\u202f\nLine\u00a0two\u200b")).isEqualTo("Engineering\nLine two");
+    }
 }

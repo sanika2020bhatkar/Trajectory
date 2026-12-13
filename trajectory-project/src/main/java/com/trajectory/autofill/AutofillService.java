@@ -89,8 +89,10 @@ public class AutofillService {
             draft = posting.get();
             method = AutofillMethod.JOB_POSTING_DATA;
             notes.add("Filled from the job details on the page. Check each field before saving.");
-            if (draft.workMode == null && draft.jobDescription != null) {
-                draft.workMode = textReader.readPasted(draft.jobDescription).workMode;
+            if (draft.jobDescription != null) {
+                // Gaps in the data, from labelled lines in the description ("Location: Bengaluru, Pune").
+                // Never from loose words: a description is full of them ("hybrid cloud").
+                draft.fillIfEmpty(textReader.readPageText(draft.jobDescription));
             }
         } else {
             draft = pageDetailsReader.read(html);

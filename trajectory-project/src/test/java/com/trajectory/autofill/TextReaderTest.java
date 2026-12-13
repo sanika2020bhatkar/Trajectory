@@ -117,4 +117,21 @@ class TextReaderTest {
         assertThat(draft.location).isEqualTo("Chennai");
         assertThat(draft.workMode).isNull();
     }
+
+    @Test
+    @DisplayName("'hybrid cloud', 'remote teams' and long sentences near the top are not work modes")
+    void notWorkModes() {
+        assertThat(reader.readPasted("Cloud Engineer\nHybrid cloud platform team\n").workMode).isNull();
+        assertThat(reader.readPasted("Support Engineer\nHelp remote teams\n").workMode).isNull();
+        assertThat(reader.readPasted("Engineer\nWe build software, data and AI solutions for clients across the world, fully remote.\n")
+                .workMode).isNull();
+        assertThat(reader.readPasted("Engineer\nPune · Hybrid work model\n").workMode).isEqualTo(WorkMode.HYBRID);
+    }
+
+    @Test
+    @DisplayName("a location line listing several cities is kept as written")
+    void severalCitiesLabelled() {
+        assertThat(reader.readPageText("Location: Bengaluru, Hyderabad, Chennai, Pune").location)
+                .isEqualTo("Bengaluru, Hyderabad, Chennai, Pune");
+    }
 }

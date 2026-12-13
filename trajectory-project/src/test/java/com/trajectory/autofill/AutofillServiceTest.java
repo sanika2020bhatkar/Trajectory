@@ -79,14 +79,16 @@ class AutofillServiceTest {
     }
 
     @Test
-    @DisplayName("work mode missing from the data is taken from a clear word at the top of the description")
-    void workModeFromDescription() {
-        pageReturns(JOB_PAGE);
+    @DisplayName("gaps in the data are filled from labelled lines in the description, never from loose words")
+    void gapsFromDescriptionLabels() {
+        pageReturns(JOB_PAGE.replace("<p>Hybrid role. Build APIs.</p>", "<p>Hybrid role.</p><p>Work mode: Hybrid</p>"));
 
         AutofillResponse result = service.fill(USER_ID, new AutofillRequest("https://careers.acme.com/jobs/42", null));
-
         assertThat(result.fields().workMode()).isEqualTo(com.trajectory.application.WorkMode.HYBRID);
-        assertThat(result.notes()).noneMatch(n -> n.startsWith("Couldn't find"));
+
+        pageReturns(JOB_PAGE);
+        AutofillResponse loose = service.fill(USER_ID, new AutofillRequest("https://careers.acme.com/jobs/42", null));
+        assertThat(loose.fields().workMode()).isNull();
     }
 
     @Test
@@ -217,5 +219,25 @@ class AutofillServiceTest {
 
         assertThat(result.fields().jobDescription()).hasSizeLessThanOrEqualTo(20000);
         assertThat(result.notes()).contains("The job description was longer than 20,000 characters, so it was shortened.");
+    }
+
+    @Test
+    @DisplayName("Deloitte-style page: the place is only in the description, and 'hybrid cloud' is not a work mode")
+    void deloitteStyle() {
+        pageReturns("""
+                <script type="application/ld+json">
+                {"@type": "JobPosting", "title": "Software Engineer II - Fullstack Java With React",
+                 "hiringOrganization": {"name": "Deloitte | India Offices of the US"},
+                 "jobLocation": {"@type": "Place", "address": {"addressCountry": "IN"}},
+                 "description": "<p>AI &amp; Engineering helps build solutions in software, data, AI, network, and hybrid cloud infrastructure.</p><p>Education: BE/B.Tech</p><p>Location: Bengaluru, Hyderabad, Chennai, Pune</p><p>Shift Timings: 11 AM to 8 PM</p>"}
+                </script>""");
+
+        AutofillResponse result = service.fill(USER_ID, new AutofillRequest("https://usijobs.deloitte.com/job/350387", null));
+
+        assertThat(result.method()).isEqualTo(AutofillMethod.JOB_POSTING_DATA);
+        assertThat(result.fields().location()).isEqualTo("Bengaluru, Hyderabad, Chennai, Pune");
+        assertThat(result.fields().workMode()).isNull();
+        assertThat(result.fields().employmentType()).isNull();
+        assertThat(result.notes()).contains("Couldn't find: work mode, employment type.");
     }
 }

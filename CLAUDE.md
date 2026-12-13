@@ -87,7 +87,7 @@ Fill the new application form from a job link or a pasted job description, witho
 | Step | Build | Status |
 |---|---|---|
 | A1 | v1.4 design in the four docs; AI auto-fill moved to Later | Done |
-| A2 | Backend: `autofill` package (safe page download, JobPosting data, page-title guess, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, 72 new unit tests (156 pass) | Done |
+| A2 | Backend: `autofill` package (safe page download, JobPosting data, page-title guess, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, 76 new unit tests (160 pass) | Done |
 | A3 | Backend: accuracy test set (about 20 made-up postings in the formats of real sites, with an answer key; blanks allowed, wrong values not) | Next |
 | A4 | Frontend: Auto-fill card on the new application form (Job link / Paste text), fills only empty fields, marks them, notes, link fills left today | |
 | A5 | Full Docker test, merge `v1.4` into `main`, live check with real career pages (V8 runs on TiDB on the first deploy) | |

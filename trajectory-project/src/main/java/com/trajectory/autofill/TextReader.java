@@ -18,8 +18,10 @@ import java.util.regex.Pattern;
 @Component
 public class TextReader {
 
-    /** Job sites put the title, company, place, work mode and job type at the top. */
+    /** Job sites put the title, company, place, work mode and job type at the top, on short lines. */
     static final int HEADER_LINES = 15;
+    /** Longer lines are sentences ("…in software, data and hybrid cloud…"), not a job site's header. */
+    static final int HEADER_LINE_MAX = 80;
     private static final int MAX_TITLE = 100;
     private static final int MAX_TEXT = 150;
 
@@ -50,9 +52,16 @@ public class TextReader {
             Map.entry("position type", Label.EMPLOYMENT), Map.entry("engagement type", Label.EMPLOYMENT),
             Map.entry("role type", Label.EMPLOYMENT));
 
+    /** Words that turn "hybrid" or "remote" into something else: "hybrid cloud", "remote teams". */
+    private static final String NOT_A_WORK_MODE =
+            "(?!\\s+(cloud|apps?|applications?|mobile|infrastructure|solutions?|environments?|systems?|"
+            + "architecture|models? of|debugging|servers?|teams?|access|monitoring|sensing|sites?|locations?|"
+            + "customers?|clients?|support|devices?|work(force)? (tools|software)))";
+
     private static final Map<WorkMode, Pattern> WORK_MODE_WORDS = Map.of(
-            WorkMode.REMOTE, Pattern.compile("\\b(remote|work\\s+from\\s+home|wfh)\\b", Pattern.CASE_INSENSITIVE),
-            WorkMode.HYBRID, Pattern.compile("\\bhybrid\\b", Pattern.CASE_INSENSITIVE),
+            WorkMode.REMOTE, Pattern.compile("\\b(remote|work\\s+from\\s+home|wfh)\\b" + NOT_A_WORK_MODE,
+                    Pattern.CASE_INSENSITIVE),
+            WorkMode.HYBRID, Pattern.compile("\\bhybrid\\b" + NOT_A_WORK_MODE, Pattern.CASE_INSENSITIVE),
             WorkMode.ONSITE, Pattern.compile(
                     "\\b(on[-\\s]?site|work\\s+from\\s+office|wfo|in[-\\s]office)\\b", Pattern.CASE_INSENSITIVE));
 
@@ -166,6 +175,7 @@ public class TextReader {
     }
 
     private static List<String> firstLines(String text, int count) {
-        return text.lines().map(String::strip).filter(l -> !l.isEmpty()).limit(count).toList();
+        return text.lines().map(String::strip).filter(l -> !l.isEmpty()).limit(count)
+                .filter(l -> l.length() <= HEADER_LINE_MAX).toList();
     }
 }
