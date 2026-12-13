@@ -48,6 +48,11 @@ public class JobApplicationController {
         return applicationService.list(userId(jwt), search, statuses, page, size, sort);
     }
 
+    @GetMapping("/locations")
+    public List<String> recentLocations(@AuthenticationPrincipal Jwt jwt) {
+        return applicationService.recentLocations(userId(jwt));
+    }
+
     @GetMapping("/{id}")
     public ApplicationDetail get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return applicationService.get(userId(jwt), id);

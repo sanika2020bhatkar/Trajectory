@@ -50,7 +50,7 @@ UI wireframes are a separate claude.ai design canvas (not in the repo).
 ```
 trajectory-project/     Spring Boot backend (Dockerfile)
 trajectory-frontend/    React frontend (Dockerfile, nginx.conf)
-documentation/          Design docs and the Postman collection
+documentation/          Design docs (the Postman requests are kept in Postman, not in the repo)
 docker-compose.yml      MySQL + backend + frontend
 .env.example            Placeholders for the values Docker Compose needs
 ```
@@ -85,8 +85,8 @@ Asked for by Sanika after v1.2: a quicker Location box and more "Where you found
 | Step | Build | Status |
 |---|---|---|
 | U1 | v1.3 design in the four docs; roadmap reordered (v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts) | Done |
-| U2 | Backend: 14 new `JobSource` values, `jobSourceOther` (migration V7, BR-15), `GET /api/applications/locations`, tests | Next |
-| U3 | Frontend: grouped "Where you found it" with an "Other" box, shown on the details page; location suggestions while typing | |
+| U2 | Backend: 14 new `JobSource` values, `jobSourceOther` (migration V7, BR-15), `GET /api/applications/locations`, 6 new unit tests (84 pass) | Done |
+| U3 | Frontend: grouped "Where you found it" with an "Other" box, shown on the details page; location suggestions while typing | Next |
 | U4 | Full Docker test, merge `v1.3` into `main`, live check (V7 runs on TiDB on the first deploy) | |
 
 v1.3 decisions: location suggestions use a native `<datalist>` (no new library): the user's own past locations first, then a built-in list of Indian cities and "Remote" in `utils/locations.ts`. No external places service (no key, no cost). The "Other" text is optional, at most 100 characters, and cleared when another source is chosen. Job source options are grouped: job portals, direct (company website, referral, recruiter), campus and events, social and communities, then Other.

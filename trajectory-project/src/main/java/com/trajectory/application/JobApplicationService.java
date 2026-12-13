@@ -24,13 +24,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
 public class JobApplicationService {
 
     private static final Set<String> SORTABLE_FIELDS = Set.of("updatedAt", "applicationDate");
+    private static final int MAX_LOCATION_SUGGESTIONS = 20;
+    // Enough recent applications to find 20 different places, without reading everything.
+    private static final int LOCATION_ROWS_TO_SCAN = 500;
 
     private final JobApplicationRepository applicationRepository;
     private final StatusHistoryService historyService;
@@ -77,7 +83,7 @@ public class JobApplicationService {
         application.setJobUrl(trimToNull(request.jobUrl()));
         application.setLocation(trimToNull(request.location()));
         application.setWorkMode(request.workMode());
-        application.setJobSource(request.jobSource());
+        setSource(application, request.jobSource(), request.jobSourceOther());
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
         application.setNotes(trimToNull(request.notes()));
@@ -133,6 +139,25 @@ public class JobApplicationService {
         return PageRequest.of(page, size, order);
     }
 
+    /**
+     * FR-APP-12: the places this user has typed, for the location suggestions.
+     * One entry per place, ignoring letter case; the most recently used spelling and order win.
+     */
+    @Transactional(readOnly = true)
+    public List<String> recentLocations(Long userId) {
+        Map<String, String> unique = new LinkedHashMap<>();
+        for (String location : applicationRepository.findRecentLocations(userId, PageRequest.of(0, LOCATION_ROWS_TO_SCAN))) {
+            String trimmed = location.trim();
+            if (!trimmed.isEmpty()) {
+                unique.putIfAbsent(trimmed.toLowerCase(Locale.ROOT), trimmed);
+            }
+            if (unique.size() == MAX_LOCATION_SUGGESTIONS) {
+                break;
+            }
+        }
+        return List.copyOf(unique.values());
+    }
+
     @Transactional(readOnly = true)
     public ApplicationDetail get(Long userId, Long applicationId) {
         return toDetail(findOwned(userId, applicationId));
@@ -153,7 +178,7 @@ public class JobApplicationService {
         application.setJobUrl(trimToNull(request.jobUrl()));
         application.setLocation(trimToNull(request.location()));
         application.setWorkMode(request.workMode());
-        application.setJobSource(request.jobSource());
+        setSource(application, request.jobSource(), request.jobSourceOther());
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
         application.setNotes(trimToNull(request.notes()));
@@ -252,6 +277,12 @@ public class JobApplicationService {
         if (!errors.isEmpty()) {
             throw new ValidationFailedException(errors);
         }
+    }
+
+    /** BR-15: the "Other" text is kept only when the source is OTHER. */
+    private static void setSource(JobApplication application, JobSource source, String otherText) {
+        application.setJobSource(source);
+        application.setJobSourceOther(source == JobSource.OTHER ? trimToNull(otherText) : null);
     }
 
     private ApplicationDetail toDetail(JobApplication application) {

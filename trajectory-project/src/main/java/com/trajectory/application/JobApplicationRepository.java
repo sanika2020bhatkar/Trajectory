@@ -1,5 +1,6 @@
 package com.trajectory.application;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -36,4 +37,12 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     List<StatusCount> countByStatus(@Param("userId") Long userId);
 
     List<JobApplication> findTop5ByUserIdOrderByUpdatedAtDescIdDesc(Long userId);
+
+    /** The user's locations, most recently updated application first (FR-APP-12). Duplicates are removed in the service. */
+    @Query("""
+            SELECT a.location FROM JobApplication a
+            WHERE a.user.id = :userId AND a.location IS NOT NULL
+            ORDER BY a.updatedAt DESC, a.id DESC
+            """)
+    List<String> findRecentLocations(@Param("userId") Long userId, Pageable pageable);
 }

@@ -52,6 +52,10 @@ public class JobApplication {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private JobSource jobSource;
 
+    /** Where the job was found, typed by the user; only kept when jobSource is OTHER (BR-15). */
+    @Column(length = 100)
+    private String jobSourceOther;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private EmploymentType employmentType;
@@ -150,6 +154,14 @@ public class JobApplication {
 
     public void setJobSource(JobSource jobSource) {
         this.jobSource = jobSource;
+    }
+
+    public String getJobSourceOther() {
+        return jobSourceOther;
+    }
+
+    public void setJobSourceOther(String jobSourceOther) {
+        this.jobSourceOther = jobSourceOther;
     }
 
     public EmploymentType getEmploymentType() {

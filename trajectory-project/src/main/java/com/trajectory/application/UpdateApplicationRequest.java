@@ -30,6 +30,10 @@ public record UpdateApplicationRequest(
 
         WorkMode workMode,
         JobSource jobSource,
+
+        @Size(max = 100, message = "Where you found it must be at most 100 characters.")
+        String jobSourceOther,
+
         EmploymentType employmentType,
         LocalDate applicationDate,
 

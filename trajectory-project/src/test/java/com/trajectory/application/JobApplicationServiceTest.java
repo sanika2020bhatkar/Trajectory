@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static com.trajectory.application.ApplicationStatus.APPLIED;
@@ -403,6 +404,75 @@ class JobApplicationServiceTest {
         assertThat(result.resume()).isNull();
     }
 
+    // ---------- job source "Other" (BR-15) ----------
+
+    @Test
+    @DisplayName("create (BR-15): OTHER keeps the typed text, trimmed")
+    void createKeepsOtherText() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID, requestWithSource(JobSource.OTHER, "  Alumni newsletter "), false);
+
+        assertThat(result.jobSource()).isEqualTo(JobSource.OTHER);
+        assertThat(result.jobSourceOther()).isEqualTo("Alumni newsletter");
+    }
+
+    @Test
+    @DisplayName("create (BR-15): blank text for OTHER is stored as null")
+    void createStoresBlankOtherTextAsNull() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID, requestWithSource(JobSource.OTHER, "   "), false);
+
+        assertThat(result.jobSource()).isEqualTo(JobSource.OTHER);
+        assertThat(result.jobSourceOther()).isNull();
+    }
+
+    @Test
+    @DisplayName("create (BR-15): any other source drops the text")
+    void createDropsOtherTextForOtherSources() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+
+        ApplicationDetail result = service.create(USER_ID, requestWithSource(JobSource.INTERNSHALA, "Alumni newsletter"), false);
+
+        assertThat(result.jobSource()).isEqualTo(JobSource.INTERNSHALA);
+        assertThat(result.jobSourceOther()).isNull();
+    }
+
+    @Test
+    @DisplayName("update (BR-15): switching from OTHER to another source clears the text")
+    void updateClearsOtherTextWhenSourceChanges() {
+        JobApplication application = applicationWithStatus(INTERVIEW, LocalDate.of(2026, 10, 28));
+        application.setJobSource(JobSource.OTHER);
+        application.setJobSourceOther("Alumni newsletter");
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail result = service.update(USER_ID, APPLICATION_ID, updateWithSource(JobSource.REFERRAL, "Alumni newsletter"));
+
+        assertThat(result.jobSource()).isEqualTo(JobSource.REFERRAL);
+        assertThat(result.jobSourceOther()).isNull();
+    }
+
+    // ---------- location suggestions (FR-APP-12) ----------
+
+    @Test
+    @DisplayName("recentLocations: one entry per place, ignoring case, most recent first")
+    void recentLocationsRemovesDuplicatesKeepingOrder() {
+        when(applicationRepository.findRecentLocations(eq(USER_ID), any()))
+                .thenReturn(List.of("Pune", "Bengaluru", "pune", "Remote", "BENGALURU", " Mumbai "));
+
+        assertThat(service.recentLocations(USER_ID)).containsExactly("Pune", "Bengaluru", "Remote", "Mumbai");
+    }
+
+    @Test
+    @DisplayName("recentLocations: at most 20 places")
+    void recentLocationsReturnsAtMostTwenty() {
+        List<String> many = java.util.stream.IntStream.rangeClosed(1, 30).mapToObj(i -> "City " + i).toList();
+        when(applicationRepository.findRecentLocations(eq(USER_ID), any())).thenReturn(many);
+
+        assertThat(service.recentLocations(USER_ID)).hasSize(20).startsWith("City 1").endsWith("City 20");
+    }
+
     // ---------- helpers ----------
 
     private static CreateApplicationRequest request(String companyName, String jobTitle,
@@ -413,12 +483,22 @@ class JobApplicationServiceTest {
     private static CreateApplicationRequest request(String companyName, String jobTitle, ApplicationStatus status,
                                                     LocalDate applicationDate, Long resumeVersionId) {
         return new CreateApplicationRequest(companyName, jobTitle, null, null, null,
-                null, null, null, applicationDate, status, null, resumeVersionId);
+                null, null, null, null, applicationDate, status, null, resumeVersionId);
+    }
+
+    private static CreateApplicationRequest requestWithSource(JobSource source, String otherText) {
+        return new CreateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
+                null, source, otherText, null, LocalDate.of(2026, 10, 28), APPLIED, null, RESUME_VERSION_ID);
+    }
+
+    private static UpdateApplicationRequest updateWithSource(JobSource source, String otherText) {
+        return new UpdateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
+                null, source, otherText, null, LocalDate.of(2026, 10, 28), null, RESUME_VERSION_ID);
     }
 
     private static UpdateApplicationRequest updateRequest(LocalDate applicationDate, Long resumeVersionId) {
         return new UpdateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
-                null, null, null, applicationDate, null, resumeVersionId);
+                null, null, null, null, applicationDate, null, resumeVersionId);
     }
 
     private ResumeVersion resumeVersion(String resumeName, int number, Long versionId) {
