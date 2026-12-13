@@ -247,10 +247,10 @@ Priorities in this section apply to v1.4. Auto-fill uses no AI service: it reads
 
 | Form field | From JobPosting data | From pasted text or page text |
 |---|---|---|
-| Job title | `title` | A labelled line ("Job title:", "Title:", "Role:", "Position:"); for a page, its title |
-| Company name | `hiringOrganization.name` | A labelled line ("Company:", "Company name:", "Organisation:"); for a page, its site name |
-| Location | `jobLocation.address` (city, state), or "Remote" for `jobLocationType: TELECOMMUTE` | A labelled line ("Location:"), or the only known city mentioned (the v1.3 city list) |
-| Work mode | `jobLocationType: TELECOMMUTE` → Remote | One clear keyword: remote / work from home → Remote, hybrid → Hybrid, on-site / work from office → Onsite |
+| Job title | `title` | A labelled line ("Job title:", "Title:", "Position:", "Designation:"; not "Role:", which Naukri uses for a job category); for a page, its title |
+| Company name | `hiringOrganization.name` | A labelled line ("Company:", "Company name:", "Organisation:"); for a page, its site name or a title like "Careers at Acme" |
+| Location | `jobLocation.address` (city, state), or "Remote" for `jobLocationType: TELECOMMUTE`; when missing, a "Location:" line in the description | A labelled line ("Location:"; "In person" means Onsite, not a place), or the only known city in the first 15 lines (the v1.3 city list) |
+| Work mode | `jobLocationType: TELECOMMUTE` → Remote; when missing, a "Work mode:" line in the description (words in brackets only explain it: "Hybrid (3 days in office)" is Hybrid) | One clear keyword on a short line in the first 15 lines: remote / work from home → Remote, hybrid → Hybrid, on-site / work from office → Onsite (not "hybrid cloud", "remote teams" and similar) |
 | Employment type | `employmentType`: FULL_TIME, PART_TIME, INTERN → Internship, CONTRACTOR or TEMPORARY → Contract | A labelled line ("Job type:", "Employment type:"), or one clear keyword (full-time, part-time, internship, contract role) |
 | Job description | `description`, as plain text | The pasted text itself |
 | Job posting URL | The link the user pasted | — |

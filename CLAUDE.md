@@ -88,8 +88,8 @@ Fill the new application form from a job link or a pasted job description, witho
 |---|---|---|
 | A1 | v1.4 design in the four docs; AI auto-fill moved to Later | Done |
 | A2 | Backend: `autofill` package (safe page download, JobPosting data, page-title guess, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, 76 new unit tests (160 pass) | Done |
-| A3 | Backend: accuracy test set (about 20 made-up postings in the formats of real sites, with an answer key; blanks allowed, wrong values not) | Next |
-| A4 | Frontend: Auto-fill card on the new application form (Job link / Paste text), fills only empty fields, marks them, notes, link fills left today | |
+| A3 | Backend: accuracy test set (21 made-up postings in the formats of real sites, answer key `answers.json`, `AutofillAccuracyTest`: blanks allowed, wrong values not, at least 75% found; now 84%, 0 wrong). Fixed traps: Naukri "Role:", Indeed "In person", "Hybrid (3 days in office)", "Careers at X" (164 tests pass) | Done |
+| A4 | Frontend: Auto-fill card on the new application form (Job link / Paste text), fills only empty fields, marks them, notes, link fills left today | Next |
 | A5 | Full Docker test, merge `v1.4` into `main`, live check with real career pages (V8 runs on TiDB on the first deploy) | |
 
 v1.4 decisions: Sanika chose "free only, no AI" over Claude Haiku or Opus. Links are read on the backend with Java's `HttpClient` (no cookies, 10 s, 3 MB, 3 redirects, private addresses refused). JobPosting data (schema.org JSON-LD) is read with Jackson; pages without it get a guess from the page title, site name and text. Pasted text fills the description, and other fields only from labelled lines or one unambiguous keyword (blank rather than wrong). Only empty fields are filled, and nothing is saved automatically. Link fills are limited to 10 per user per day (pasted text is unlimited); failed attempts count. Auto-fill is on the new application form only, not Edit. LinkedIn, Naukri and Indeed pages usually need a login or block apps, so the note asks the user to paste the description instead.

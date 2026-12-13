@@ -69,4 +69,13 @@ class PageDetailsReaderTest {
         assertThat(draft.jobTitle).isEqualTo("QA Engineer");
         assertThat(draft.companyName).isEqualTo("Acme");
     }
+
+    @Test
+    @DisplayName("'Careers at Fernbridge' gives the company and no title")
+    void careersAtCompany() {
+        FieldDraft draft = reader.read("<title>Careers at Fernbridge</title><body><h1>Analyst</h1><h1>More</h1></body>");
+
+        assertThat(draft.companyName).isEqualTo("Fernbridge");
+        assertThat(draft.jobTitle).isNull();
+    }
 }

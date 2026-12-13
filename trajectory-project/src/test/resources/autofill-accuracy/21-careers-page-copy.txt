@@ -1,0 +1,6 @@
+Senior Python Developer
+Job Type: Contract
+Location: Remote (India)
+Duration: 12 months
+
+Help us move our data platform to Python 3.13.

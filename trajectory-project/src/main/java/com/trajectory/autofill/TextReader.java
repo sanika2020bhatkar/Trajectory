@@ -32,8 +32,8 @@ public class TextReader {
             "^[\\s•*\\-–]*([A-Za-z][A-Za-z ()/]{1,30}?)\\s*[:：]\\s*(.+?)\\s*$");
 
     private static final Map<String, Label> LABELS = Map.ofEntries(
-            Map.entry("job title", Label.TITLE), Map.entry("title", Label.TITLE), Map.entry("role", Label.TITLE),
-            Map.entry("job role", Label.TITLE), Map.entry("position", Label.TITLE),
+            // Not "Role:": on Naukri it's a job category ("Role: Back End Developer"), not the job's title.
+            Map.entry("job title", Label.TITLE), Map.entry("title", Label.TITLE), Map.entry("position", Label.TITLE),
             Map.entry("position title", Label.TITLE), Map.entry("job position", Label.TITLE),
             Map.entry("designation", Label.TITLE), Map.entry("role title", Label.TITLE),
             Map.entry("company", Label.COMPANY), Map.entry("company name", Label.COMPANY),
@@ -71,6 +71,9 @@ public class TextReader {
             EmploymentType.INTERNSHIP, Pattern.compile("\\b(internship|intern)\\b", Pattern.CASE_INSENSITIVE),
             EmploymentType.CONTRACT, Pattern.compile("\\b(contract|contractual|freelance)\\b", Pattern.CASE_INSENSITIVE));
 
+    /** Indeed's "Work Location: In person" is a work mode, not a place. */
+    private static final Pattern IN_PERSON = Pattern.compile("^(in[-\\s]person|on[-\\s]?site|in[-\\s]office)$",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern REMOTE_ONLY = Pattern.compile("^(fully\\s+)?remote(\\s*\\(.*\\))?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRAILING_BRACKET = Pattern.compile("\\s*[(\\[][^)\\]]*[)\\]]\\s*$");
 
@@ -132,7 +135,7 @@ public class TextReader {
                     if (draft.location == null) readLocationValue(value, draft);
                 }
                 case WORK_MODE -> {
-                    if (draft.workMode == null) draft.workMode = single(WORK_MODE_WORDS, value);
+                    if (draft.workMode == null) draft.workMode = single(WORK_MODE_WORDS, withoutTrailingBracket(value));
                 }
                 case EMPLOYMENT -> {
                     if (draft.employmentType == null) draft.employmentType = single(EMPLOYMENT_WORDS, value);
@@ -142,8 +145,20 @@ public class TextReader {
         return draft;
     }
 
+    /** "Hybrid (3 days in office)" → "Hybrid": the bracket only explains the main word. */
+    private static String withoutTrailingBracket(String value) {
+        String main = TRAILING_BRACKET.matcher(value).replaceAll("").strip();
+        return main.isEmpty() ? value : main;
+    }
+
     /** "Remote" → Remote and work mode Remote; "Pune, Maharashtra (Hybrid)" → "Pune, Maharashtra" and Hybrid. */
     private static void readLocationValue(String value, FieldDraft draft) {
+        if (IN_PERSON.matcher(value).matches()) {
+            if (draft.workMode == null) {
+                draft.workMode = WorkMode.ONSITE;
+            }
+            return;
+        }
         if (REMOTE_ONLY.matcher(value).matches()) {
             draft.location = "Remote";
             draft.workMode = WorkMode.REMOTE;

@@ -36,6 +36,9 @@ public class PageDetailsReader {
     private static final Pattern COMPANY_DECORATION = Pattern.compile(
             "^(careers at|jobs at|work at|join)\\s+|\\s+(careers?( page| site)?|jobs?)$", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern CAREERS_AT = Pattern.compile("^(careers at|jobs at|work at)\\s+\\S.*$",
+            Pattern.CASE_INSENSITIVE);
+
     /** Hiring tools and job sites: their name is never the employer's. */
     private static final Set<String> NOT_A_COMPANY = Set.of("greenhouse", "lever", "workday", "myworkdayjobs",
             "smartrecruiters", "ashby", "ashbyhq", "workable", "recruitee", "breezy", "jobvite", "icims", "taleo",
@@ -87,6 +90,8 @@ public class PageDetailsReader {
             if (at.matches() && !JOBS_WORDS.matcher(at.group(1)).find()) {
                 draft.jobTitle = shortTitle(at.group(1));
                 draft.companyName = cleanCompany(at.group(2));
+            } else if (CAREERS_AT.matcher(pageTitle.strip()).matches()) {
+                draft.companyName = cleanCompany(pageTitle);   // "Careers at Fernbridge" names only the company
             } else if (heading != null && heading.equalsIgnoreCase(pageTitle.strip()) && siteName != null
                     && !JOBS_WORDS.matcher(heading).find()) {
                 draft.jobTitle = shortTitle(heading);   // the page's title and heading agree, and we know the company

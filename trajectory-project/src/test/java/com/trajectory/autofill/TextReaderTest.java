@@ -102,9 +102,9 @@ class TextReaderTest {
     }
 
     @Test
-    @DisplayName("a 'Role:' line that is really a sentence is not a title")
-    void longRoleLine() {
-        String sentence = "Role: " + "You will own our payments platform end to end and work closely ".repeat(2);
+    @DisplayName("a 'Title:' line that is really a sentence is not a title")
+    void longTitleLine() {
+        String sentence = "Title: " + "You will own our payments platform end to end and work closely ".repeat(2);
 
         assertThat(reader.readPasted(sentence).jobTitle).isNull();
     }
@@ -133,5 +133,23 @@ class TextReaderTest {
     void severalCitiesLabelled() {
         assertThat(reader.readPageText("Location: Bengaluru, Hyderabad, Chennai, Pune").location)
                 .isEqualTo("Bengaluru, Hyderabad, Chennai, Pune");
+    }
+
+    @Test
+    @DisplayName("Naukri's 'Role:' is a category, not the title; Indeed's 'Work Location: In person' means on-site")
+    void jobSiteLabels() {
+        FieldDraft draft = reader.readPasted("Java Developer\nRole: Back End Developer\nWork Location: In person\n");
+
+        assertThat(draft.jobTitle).isNull();
+        assertThat(draft.location).isNull();
+        assertThat(draft.workMode).isEqualTo(WorkMode.ONSITE);
+    }
+
+    @Test
+    @DisplayName("a bracket after a work mode only explains it: 'Hybrid (3 days in office)' is Hybrid")
+    void workModeWithBracket() {
+        FieldDraft draft = reader.readPageText("Work mode: Hybrid (3 days in office)\nBuild pipelines.");
+
+        assertThat(draft.workMode).isEqualTo(WorkMode.HYBRID);
     }
 }
