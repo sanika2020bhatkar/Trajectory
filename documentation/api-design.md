@@ -41,6 +41,7 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 19 | POST | `/api/resumes/{id}/versions` | Yes | Upload a new version (multipart) | FR-RES-03 |
 | 20 | DELETE | `/api/resumes/{id}/versions/{versionId}` | Yes | Delete one version | FR-RES-07 |
 | 21 | GET | `/api/resumes/{id}/versions/{versionId}/file` | Yes | The PDF, for preview or download | FR-RES-05 |
+| 22 | GET | `/api/applications/locations` | Yes | The user's own past locations, for suggestions (v1.3) | FR-APP-12 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -218,6 +219,7 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
   "location": "Pune",
   "workMode": "HYBRID",
   "jobSource": "LINKEDIN",
+  "jobSourceOther": null,
   "employmentType": "FULL_TIME",
   "applicationDate": "2026-10-28",
   "status": "INTERVIEW",
@@ -236,6 +238,8 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
 ```
 
 `resume` is the linked resume version, or `null` (none chosen yet, or it was deleted - BR-14).
+
+`jobSourceOther` is the text typed for "Other" (for example "Alumni newsletter"), or `null`. It is only ever set when `jobSource` is `OTHER` (BR-15).
 
 `allowedNextStatuses` comes from the transition table in SRS 9.2. The Change Status dialog shows only these options (UC-04). For terminal statuses it is an empty array, and the frontend hides the Change Status button.
 
@@ -259,7 +263,7 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
 |---|---|
 | `ApplicationStatus` | `SAVED`, `APPLIED`, `IN_PROGRESS`, `INTERVIEW`, `OFFER_RECEIVED`, `HIRED`, `NOT_SELECTED`, `WITHDRAWN` |
 | `WorkMode` | `ONSITE`, `HYBRID`, `REMOTE` |
-| `JobSource` | `LINKEDIN`, `NAUKRI`, `COMPANY_WEBSITE`, `REFERRAL`, `INDEED`, `OTHER` |
+| `JobSource` | `LINKEDIN`, `NAUKRI`, `INDEED`, `INTERNSHALA`, `GLASSDOOR`, `WELLFOUND`, `INSTAHYRE`, `FOUNDIT`, `CUTSHORT`, `COMPANY_WEBSITE`, `REFERRAL`, `RECRUITER`, `CAMPUS_PLACEMENT`, `JOB_FAIR`, `HACKATHON`, `WHATSAPP_GROUP`, `TELEGRAM_GROUP`, `X_TWITTER`, `COMMUNITY`, `OTHER` |
 | `EmploymentType` | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` |
 
 ---
@@ -464,6 +468,7 @@ Creates an application and its first history entry in one transaction (UC-03, FR
   "location": "Pune",
   "workMode": "HYBRID",
   "jobSource": "LINKEDIN",
+  "jobSourceOther": null,
   "employmentType": "FULL_TIME",
   "applicationDate": "2026-10-28",
   "status": "APPLIED",
@@ -480,6 +485,7 @@ Creates an application and its first history entry in one transaction (UC-03, FR
 | `jobUrl` | Optional, valid `http`/`https` URL, max 2,048 characters |
 | `location` | Optional, max 150 characters |
 | `workMode`, `jobSource`, `employmentType` | Optional, must be a value from 3.5 |
+| `jobSourceOther` | Optional, max 100 characters. Saved only when `jobSource` is `OTHER`; otherwise stored as `null` (BR-15). Blank text is stored as `null`. |
 | `applicationDate` | Required unless `status` is `SAVED` (BR-03). Can't be in the future (BR-04). |
 | `status` | Optional, defaults to `APPLIED`. Any status is allowed, so users can log applications that are already in progress or finished. |
 | `notes` | Optional, max 5,000 characters |
@@ -583,6 +589,21 @@ Returns the application's activity history, oldest first (FR-STS-05). There are 
 Not paginated. One application has only a few entries.
 
 **Errors:** `404 NOT_FOUND`
+
+---
+
+### 7.8 `GET /api/applications/locations`
+
+The locations the user has typed on their own applications, for the location suggestions on the form (FR-APP-12). The frontend adds its built-in list of Indian cities and "Remote" after these.
+
+**Response `200 OK`**
+```json
+["Pune", "Bengaluru", "Remote"]
+```
+
+- Only the logged-in user's applications (BR-01).
+- Trimmed; blank values left out; one entry per place, ignoring letter case (the most recently used spelling wins).
+- Most recently used first, at most 20.
 
 ---
 
@@ -726,6 +747,7 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 7 | Machine-readable `code` in errors | The frontend can handle each error reliably without parsing message text. |
 | 8 | History in its own endpoint | Details and history can load in parallel, and only history needs reloading after a status change. |
 | 9 | Wrong current password returns `400`, not `401` | A `401` would make the frontend log the user out. |
+| 10 | Location suggestions come from the user's own data plus a city list in the frontend | No external places service: no API key, no cost, nothing sent to a third party, and still any place can be typed. |
 
 ---
 
@@ -747,3 +769,4 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 1.0.1 | 5 Nov 2026 | Sanika Bhatkar | Resolved open questions: app time zone, offers count, error fields |
 | 1.1 | 19 Nov 2026 | Sanika Bhatkar | Added `405 METHOD_NOT_ALLOWED`; health response shows probe groups |
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | Resume and version endpoints (section 9), `resumeVersionId` on applications and status changes, error codes `RESUME_LIMIT_REACHED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` |
+| 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `GET /api/applications/locations` (7.8), `jobSourceOther`, new `JobSource` values, decision 10 |

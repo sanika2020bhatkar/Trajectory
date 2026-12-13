@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0, v1.1 and v1.2 are complete and deployed. Next: v1.3.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0, v1.1 and v1.2 are complete and deployed. Now building v1.3.
 
 ## How to work with Sanika
 
@@ -57,7 +57,7 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V3 have run locally, in Docker and on TiDB).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V6 have run locally, in Docker and on TiDB; V7 is new in v1.3).
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -78,6 +78,21 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Current status
 
+### v1.3 Form upgrades (in progress, branch `v1.3`)
+
+Asked for by Sanika after v1.2: a quicker Location box and more "Where you found it" options. The design is in the docs (SRS FR-APP-12, FR-APP-13, BR-15, 6.2.1 and 11.2; database-design 3.2 and V7; api-design 3.3, 3.5, 7.2 and 7.8).
+
+| Step | Build | Status |
+|---|---|---|
+| U1 | v1.3 design in the four docs; roadmap reordered (v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts) | Done |
+| U2 | Backend: 14 new `JobSource` values, `jobSourceOther` (migration V7, BR-15), `GET /api/applications/locations`, tests | Next |
+| U3 | Frontend: grouped "Where you found it" with an "Other" box, shown on the details page; location suggestions while typing | |
+| U4 | Full Docker test, merge `v1.3` into `main`, live check (V7 runs on TiDB on the first deploy) | |
+
+v1.3 decisions: location suggestions use a native `<datalist>` (no new library): the user's own past locations first, then a built-in list of Indian cities and "Remote" in `utils/locations.ts`. No external places service (no key, no cost). The "Other" text is optional, at most 100 characters, and cleared when another source is chosen. Job source options are grouped: job portals, direct (company website, referral, recruiter), campus and events, social and communities, then Other.
+
+### Earlier releases
+
 v1.2 is complete and live: the "Workspace" redesign of every page (sidebar layout, Settings with tabs, new Dashboard, Applications, details, form, Resumes, Log in and Register) with GSAP animations. Frontend only; no backend or database changes.
 
 v1.1 is complete and live (resumes with versions, a resume per application, side-by-side PDF preview, Security page, avatar account menu). 78 backend unit tests pass. The design is in the docs (SRS 6.6 and BR-10–14, database-design 3.5–3.8, api-design section 9).
@@ -97,7 +112,7 @@ v1.1 decisions: resume files are stored in the database (Render has no permanent
 
 Workflow for each release: build on a Git branch named after the release (for example `v1.2`), push it, and merge into `main` only when the release is finished. Render deploys only `main`. A branch with new migrations must not be mixed with `main` on the local database.
 
-### v1.2 Quality and Motion (complete, merged into `main`)
+#### v1.2 Quality and Motion (complete, merged into `main` on 13 Dec 2026)
 
 The redesign of what already exists, plus animations. No new features or backend changes. The chosen design is the "Workspace" direction on the claude.ai design canvas "Trajectory redesign concepts": a calm, Notion-like look with a left sidebar (a slide-in menu on phones) and one Settings page with tabs.
 
@@ -115,14 +130,15 @@ The redesign of what already exists, plus animations. No new features or backend
 
 v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" licence; ScrollTrigger, included in the `gsap` package, runs the landing page's scroll reveals). Every animation respects the "reduce motion" setting. Fonts and sizes follow the designs: Fraunces headings at weight 500 with letter-spacing -0.02em (`tracking-display`), Inter for everything else at the designs' sizes (labels 13 px semibold, inputs 44 px tall with 15 px text and 10 px corners), and the designs' logo (a rounded badge with a rising line and "Trajectory" in Inter bold; orange badge on dark panels). Every size is written in rem (design px / 16), and `html { font-size: 87.5% }` in `index.css` scales the whole app to 87.5% of the designs, at Sanika's request; that one number is the app's zoom. Pages fill the whole width beside the sidebar (up to 120rem, then centred), not the designs' 1180 px artboard width, at Sanika's request.
 
-Dashboard and Applications use only data the API already has (no backend change in v1.2). So a few things in the designs are left out or reworded: interview dates ("Next: Tue, 15 Dec"), offer reply-by dates, the Resume column and resume lines on cards (the list endpoint doesn't return the resume), the List/Board switch, and "My details" in the sidebar (v1.3). On the details page the "Next interview" card is left out (no interview dates yet); Delete stays as a quiet text button and the Job description card is kept. For Not selected and Withdrawn, the progress bar fills up to the stage the application left from (read from its history) and says "Ended as … after …". The counts come from `/dashboard/summary`, which Layout loads on every page change (`useLiveSummary`). "Active" means every status that isn't closed, so its hint says "Still in play" rather than the design's "Applied, in progress, interview". Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
+Dashboard and Applications use only data the API already has (no backend change in v1.2). So a few things in the designs are left out or reworded: interview dates ("Next: Tue, 15 Dec"), offer reply-by dates, the Resume column and resume lines on cards (the list endpoint doesn't return the resume), the List/Board switch, and "My details" in the sidebar (v1.5). On the details page the "Next interview" card is left out (no interview dates yet); Delete stays as a quiet text button and the Job description card is kept. For Not selected and Withdrawn, the progress bar fills up to the stage the application left from (read from its history) and says "Ended as … after …". The counts come from `/dashboard/summary`, which Layout loads on every page change (`useLiveSummary`). "Active" means every status that isn't closed, so its hint says "Still in play" rather than the design's "Applied, in progress, interview". Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
 
-Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.5).
+Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.6).
 
-Roadmap after v1.2 (order changed on 12 Dec 2026: My Details before Auto-fill):
-- v1.3 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then My Details):
+- v1.3 Form upgrades: see above.
 - v1.4 Auto-fill: fill the application form from a job link (company career pages, via the Claude API's web fetch) or pasted job description (LinkedIn, Naukri, Indeed), with guidance notes, structured outputs, a per-user daily limit, a spending cap, and an accuracy test set (about 20 postings with an answer key; blanks are allowed, wrong values are not). Highlight auto-filled fields and never overwrite fields the user typed. Needs approval for the Anthropic Java SDK dependency.
-- v1.5 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
+- v1.5 My Details: everything Sanika types into job forms, kept in one place with copy buttons. Quick details as label + value (name, address, phone, links, skills and so on), certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects, experience. Must not store government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+- v1.6 Contacts and follow-ups: log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
 
 ## Notes
 

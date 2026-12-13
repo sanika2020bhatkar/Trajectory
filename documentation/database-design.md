@@ -56,6 +56,7 @@ erDiagram
     varchar location
     varchar work_mode
     varchar job_source
+    varchar job_source_other
     varchar employment_type
     date application_date
     varchar status
@@ -143,7 +144,8 @@ GitHub renders this Mermaid block as a diagram automatically.
 | `job_url` | VARCHAR(2048) | Yes | | | http/https only |
 | `location` | VARCHAR(150) | Yes | | | |
 | `work_mode` | VARCHAR(20) | Yes | | | `ONSITE`, `HYBRID`, `REMOTE` |
-| `job_source` | VARCHAR(30) | Yes | | | `LINKEDIN`, `NAUKRI`, `COMPANY_WEBSITE`, `REFERRAL`, `INDEED`, `OTHER` |
+| `job_source` | VARCHAR(30) | Yes | | | `LINKEDIN`, `NAUKRI`, `INDEED`, `INTERNSHALA`, `GLASSDOOR`, `WELLFOUND`, `INSTAHYRE`, `FOUNDIT`, `CUTSHORT`, `COMPANY_WEBSITE`, `REFERRAL`, `RECRUITER`, `CAMPUS_PLACEMENT`, `JOB_FAIR`, `HACKATHON`, `WHATSAPP_GROUP`, `TELEGRAM_GROUP`, `X_TWITTER`, `COMMUNITY`, `OTHER` (the last 14 added in v1.3; no migration needed, the column is VARCHAR) |
+| `job_source_other` | VARCHAR(100) | Yes | | | Where the job was found, typed by the user. Only kept when `job_source` is `OTHER` (BR-15). Added in V7. |
 | `employment_type` | VARCHAR(20) | Yes | | | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` |
 | `application_date` | DATE | Yes | | | Required unless status is `SAVED` (BR-03) |
 | `status` | VARCHAR(20) | No | `'APPLIED'` | | See 3.4 |
@@ -264,6 +266,7 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V4__create_stored_files_tables.sql` | `stored_files` and `stored_file_data` |
 | `V5__create_resumes_tables.sql` | `resumes` and `resume_versions` |
 | `V6__add_resume_version_to_job_applications.sql` | `job_applications.resume_version_id` and its foreign key |
+| `V7__add_job_source_other_to_job_applications.sql` | `job_applications.job_source_other` (v1.3) |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
@@ -287,3 +290,4 @@ Each item below will be a new migration.
 | 1.0 | 5 Nov 2026 | Sanika Bhatkar | Initial version |
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | Stored files, resumes and versions (3.5–3.8), `job_applications.resume_version_id`, migrations V4–V6, decisions 9–13 |
 | 1.1.1 | 7 Dec 2026 | Sanika Bhatkar | `resumes.last_version_number`, so version numbers are never reused (BR-13) |
+| 1.2 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `job_applications.job_source_other` (V7), new `job_source` values |

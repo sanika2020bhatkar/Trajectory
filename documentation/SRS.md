@@ -78,13 +78,17 @@ Trajectory gives them one place for every application, its current status and it
 - One Settings page with Profile, Security and Appearance tabs replaces the separate Profile and Security pages
 - No new features or backend changes
 
-**v1.3: My Details**
-- A personal toolkit for application forms: quick details as label + value (name, address, phone, links, skills) with copy buttons, certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects and experience. Not for government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+**v1.3: Form upgrades**
+- Location suggestions while typing: the user's own past locations first, then a list of Indian cities and "Remote"; any other place can still be typed (FR-APP-12)
+- More "Where you found it" options in groups (job portals, direct, campus and events, social and communities), and "Other" opens a box to type where (FR-APP-13, BR-15)
 
 **v1.4: Auto-fill**
 - Fill the application form from a pasted job link (company career pages) or pasted job description (LinkedIn, Naukri, Indeed), checked by the user before saving; accuracy measured against a test set
 
-**v1.5: Contacts and follow-ups**
+**v1.5: My Details**
+- A personal toolkit for application forms: quick details as label + value (name, address, phone, links, skills) with copy buttons, certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects and experience. Not for government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
+
+**v1.6: Contacts and follow-ups**
 - Log emails to recruiters per application, follow-up dates and in-app reminders (email reminders later)
 
 **Later**
@@ -149,6 +153,8 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-APP-09 | The system shall paginate application lists (default 10 per page). | M |
 | FR-APP-10 | The system shall let the user open the original job posting URL in a new tab. | M |
 | FR-APP-11 | The system shall warn the user when they create a possible duplicate application (see BR-06). | S |
+| FR-APP-12 | The location field shall suggest places while the user types: their own past locations first, then a built-in list of Indian cities and "Remote". Any other place can still be typed (v1.3). | S |
+| FR-APP-13 | The job source field shall offer the options in 6.2.1 in groups. Choosing "Other" shall show a text box for where the job was found (v1.3, BR-15). | S |
 
 #### 6.2.1 Application fields
 
@@ -158,9 +164,10 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | Job title | Text | Yes | 1–150 characters |
 | Job description | Long text | No | Up to 20,000 characters |
 | Job posting URL | URL | No | Valid http/https URL |
-| Location | Text | No | Up to 150 characters |
+| Location | Text | No | Up to 150 characters; suggestions while typing (FR-APP-12) |
 | Work mode | Enum | No | Onsite, Hybrid, Remote |
-| Job source | Enum | No | LinkedIn, Naukri, Company Website, Referral, Indeed, Other |
+| Job source | Enum | No | LinkedIn, Naukri, Indeed, Internshala, Glassdoor, Wellfound (AngelList), Instahyre, Foundit (Monster), Cutshort, Company website, Referral, Recruiter reached out, Campus placement, Job fair, Hackathon, WhatsApp group, Telegram group, X (Twitter), Discord or Slack community, Other |
+| Job source (other) | Text | No | Up to 100 characters; only kept when job source is Other (BR-15) |
 | Employment type | Enum | No | Full-time, Part-time, Internship, Contract |
 | Application date | Date | Conditional | See BR-03; cannot be in the future |
 | Status | Enum | Yes | Defaults to Applied; see section 9 |
@@ -221,7 +228,7 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (v1.4). | L |
-| FR-DET-01 | My Details: quick details, certifications, projects and experience with copy buttons (v1.3). | L |
+| FR-DET-01 | My Details: quick details, certifications, projects and experience with copy buttons (v1.5). | L |
 | FR-INT-01 | Add, edit and delete interview rounds per application (round name, date/time, type, meeting link, notes, outcome). | L |
 | FR-EXP-01 | Export the user's applications to CSV. | L |
 
@@ -266,6 +273,7 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 | BR-12 | An application whose status is not Saved must have a resume version. It can only link to a version owned by the same user. |
 | BR-13 | Version numbers are assigned automatically (v1, v2, …) and never reused or renumbered, even after a version is deleted. |
 | BR-14 | Deleting a version or resume never deletes applications. Applications that used it show "Resume deleted", and must get a new version the next time they are edited. |
+| BR-15 | The "Other" job source text is optional and kept only when the job source is Other. Choosing any other source, or none, clears it. |
 
 ---
 
@@ -398,6 +406,16 @@ v1.0 is complete when all of the following are true:
 8. Change password is on its own Security page and still requires the current password (since v1.2, the Security tab of Settings).
 9. All of this works locally, in Docker and in the deployed app.
 
+### 11.2 Acceptance criteria (v1.3)
+
+1. Typing in Location suggests the user's own past locations first, then Indian cities and "Remote"; a place that isn't in the list can still be saved.
+2. Location suggestions never include another user's locations.
+3. "Where you found it" offers every option in 6.2.1, grouped.
+4. Choosing "Other" shows a text box; the text is saved, shown on the details page, and kept when editing.
+5. Switching from Other to another source clears the text (BR-15).
+6. Applications saved before v1.3 keep their source unchanged.
+7. All of this works locally, in Docker and in the deployed app.
+
 ---
 
 ## 12. Technology Stack
@@ -441,3 +459,4 @@ v1.0 is complete when all of the following are true:
 | 1.1 | 1 Dec 2026 | Sanika Bhatkar | v1.1 scope: resumes with versions, resume per application, PDF preview (6.6, BR-10–14), Security page (FR-AUTH-08); roadmap for v1.2 auto-fill and v1.3 My Details |
 | 1.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 Quality and Motion: roadmap reordered (v1.2 redesign, v1.3 My Details, v1.4 Auto-fill, v1.5 Contacts); Settings page with tabs (FR-AUTH-08, FR-UI-02) |
 | 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | FR-AUTO-01 moved to v1.4 to match the roadmap |
+| 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: location suggestions (FR-APP-12), more job sources and "Other" text (FR-APP-13, BR-15), acceptance criteria 11.2; roadmap: v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts |
