@@ -101,6 +101,9 @@ com.trajectory
 ├── dashboard/       DashboardController, DashboardService, DTOs
 ├── file/            StoredFile and StoredFileData entities, FileStorageService (PDF check, size limit)   (v1.1)
 ├── resume/          ResumeController, ResumeService, Resume and ResumeVersion entities, repositories, DTOs (v1.1)
+├── autofill/        AutofillController, AutofillService, PageFetcher (safe page download), JobPostingReader
+│                    (JobPosting data), TextReader (rules for text), JobSiteSources (website → job source),
+│                    AutofillUsageRepository, DTOs (v1.4)
 └── common/
     ├── config/      SecurityConfig, JwtConfig, CorsConfig, OpenApiConfig, ClockConfig
     ├── exception/   GlobalExceptionHandler, JsonAuthenticationEntryPoint, ErrorResponse, ErrorCode,
@@ -187,6 +190,37 @@ sequenceDiagram
   C-->>F: 200 OK
 ```
 
+### 4.3 Auto-fill from a link (v1.4)
+
+```mermaid
+sequenceDiagram
+  participant F as Frontend
+  participant S as AutofillService
+  participant U as AutofillUsageRepository
+  participant P as PageFetcher
+  participant W as Job website
+  participant J as JobPostingReader / TextReader
+
+  F->>S: POST /api/autofill { url }
+  S->>P: Check the address (http/https, public IP)
+  alt Private address
+    S-->>F: 400 VALIDATION_FAILED
+  end
+  S->>U: Add 1 to today's count (one SQL statement)
+  alt Already 10 today
+    S-->>F: 429 AUTOFILL_LIMIT_REACHED
+  end
+  P->>W: GET page (no cookies, 10 s, max 3 MB, max 3 redirects, each checked)
+  alt Login wall, blocked, timeout
+    S-->>F: 200 NOT_READABLE + link, source and a note
+  end
+  S->>J: Find JobPosting data, else guess from title and text
+  S-->>F: 200 suggested fields + notes
+  F->>F: Fill only empty fields, mark them (BR-16)
+```
+
+The service never writes an application. The user reviews the form and saves it as usual.
+
 ---
 
 ## 5. Frontend Architecture
@@ -196,7 +230,8 @@ sequenceDiagram
 ```
 src/
 ├── main.tsx, App.tsx       Entry point and routes
-├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes)
+├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes,
+│                           autofill)
 ├── auth/                   AuthContext (current user, token, login/logout), ProtectedRoute
 ├── theme/                  ThemeContext (Light / Dark / System, saved in localStorage)
 ├── hooks/                  useLiveSummary (v1.2: the dashboard counts, loaded by Layout on every page
@@ -213,6 +248,7 @@ src/
 │                           StatusBadge, Pagination, ConfirmDialog, EmptyState, Breadcrumb (v1.2),
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
 │                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
+│                           AutofillCard (v1.4: job link or pasted text on the new application form),
 │                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out)
 ├── types/                  TypeScript types matching the API data shapes
 └── utils/                  Enum labels, date formatting, statusStyle (v1.2: each status's colours),
@@ -311,7 +347,8 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | `JWT_SECRET` | *(secret, at least 32 bytes)* | Signs JWTs (HS256) |
 | `JWT_EXPIRATION_MINUTES` | `60` | Token lifetime (NFR-02) |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Frontend URL allowed to call the API (NFR-04) |
-| `APP_TIMEZONE` | `Asia/Kolkata` | Defines "today" (BR-03, BR-04) |
+| `APP_TIMEZONE` | `Asia/Kolkata` | Defines "today" (BR-03, BR-04, BR-17) |
+| `AUTOFILL_DAILY_LIMIT` | `10` | Optional. Link auto-fills per user per day (BR-17); defaults to 10 |
 
 ### 7.2 Frontend
 
@@ -353,6 +390,8 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 8 | Spring Security's built-in JWT support (`spring-boot-starter-security-oauth2-resource-server`) instead of a hand-written filter or a third-party JWT library | Official, maintained by the Spring team and made for Spring Boot 4. Less security-critical code to write and maintain. |
 | 9 | Upload limits set in three layers: Nginx (`client_max_body_size`), Spring (`spring.servlet.multipart.max-file-size`) and the service (BR-11) | Each layer rejects an oversized upload early with a clear error. |
 | 10 | PDFs previewed by loading them with the user's token into a temporary browser URL | The file endpoint needs the JWT, so a plain link can't be used. Phones that can't show PDFs inline get "Open" and "Download" buttons instead. |
+| 11 | Auto-fill uses only what Java and Spring already include: `java.net.http.HttpClient` to download pages, Jackson to read JobPosting data, and plain Java for the HTML and text rules | No new dependency, no API key and no cost. A full HTML parser (jsoup) isn't needed for JSON-LD blocks, meta tags and plain text. |
+| 12 | Every address is checked before Auto-fill opens it, including each redirect | Without the check, anyone could make the server open internal addresses (server-side request forgery). |
 
 ---
 
@@ -371,3 +410,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D5–D6: `hooks/useLiveSummary`, `utils/statusStyle`; sidebar search, counts and Pipeline shortcuts |
 | 1.3.4 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D8: `Breadcrumb` component added (details and form pages); `PageHeader` removed |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: `utils/locations` |
+| 1.5 | 13 Dec 2026 | Sanika Bhatkar | v1.4 Auto-fill: `autofill` package, flow 4.3, `AutofillCard`, `AUTOFILL_DAILY_LIMIT`, decisions 11–12 |

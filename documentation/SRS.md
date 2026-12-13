@@ -29,6 +29,8 @@ Trajectory records what happens during recruitment. It does not control the proc
 | Terminal status | A final outcome: Hired, Not Selected or Withdrawn |
 | Activity history | The automatic, timestamped log of an application's status changes |
 | JWT | JSON Web Token, a signed token used to authenticate API requests |
+| Auto-fill | Filling the new application form from a job link or a pasted job description, for the user to check before saving (v1.4) |
+| JobPosting data | A standard, hidden label (schema.org `JobPosting`, in JSON-LD) that many career pages include for search engines. It lists the job title, company, location, job type and description. |
 
 ---
 
@@ -82,8 +84,11 @@ Trajectory gives them one place for every application, its current status and it
 - Location suggestions while typing: the user's own past locations first, then a list of Indian cities and "Remote"; any other place can still be typed (FR-APP-12)
 - More "Where you found it" options in groups (job portals, direct, campus and events, social and communities), and "Other" opens a box to type where (FR-APP-13, BR-15)
 
-**v1.4: Auto-fill**
-- Fill the application form from a pasted job link (company career pages) or pasted job description (LinkedIn, Naukri, Indeed), checked by the user before saving; accuracy measured against a test set
+**v1.4: Auto-fill (free, no AI)**
+- Fill the new application form from a job link or a pasted job description, checked by the user before saving (section 6.7)
+- Links: the backend opens the page and reads its JobPosting data; pages without it get a best guess from the page title and text
+- Pasted text (LinkedIn, Naukri, Indeed and others that need a login): careful rules that leave a field blank rather than guess wrong
+- No AI service, no API key and no cost; accuracy measured against a test set of about 20 job postings
 
 **v1.5: My Details**
 - A personal toolkit for application forms: quick details as label + value (name, address, phone, links, skills) with copy buttons, certifications (name, provider, credential ID, credential URL, issue and expiry dates, PDF), projects and experience. Not for government ID numbers (Aadhaar, PAN, passport) or passwords for other sites.
@@ -98,11 +103,12 @@ Trajectory gives them one place for every application, its current status and it
 - Refresh tokens with HttpOnly cookies
 - CSV export
 - Monthly statistics chart and upcoming interviews widget
+- AI auto-fill with the Claude API for pages without JobPosting data and for pasted text (needs the Anthropic Java SDK, an API key, a per-user daily limit and a monthly spending cap)
 - CI/CD pipeline
 
 ### 4.3 Out of scope
 Trajectory will not:
-- Search for, recommend or scrape job listings
+- Search for, recommend or crawl job listings (Auto-fill opens only the one page the user pastes, when they ask)
 - Submit applications on the user's behalf
 - Generate or analyze resumes
 - Act as a recruitment portal or support recruiter/employer accounts
@@ -223,11 +229,39 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 | FR-RES-10 | The application details page shall show the linked resume and version, with a preview and buttons to open or download it. | M |
 | FR-RES-11 | Changing status from Saved to Applied shall ask for a resume version if the application has none. | M |
 
-### 6.7 Later modules (summary only)
+### 6.7 Auto-fill (v1.4)
+
+Priorities in this section apply to v1.4. Auto-fill uses no AI service: it reads JobPosting data and plain text with fixed rules, so it is free and gives the same result every time.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (v1.4). | L |
+| FR-AUTO-01 | The new application form shall offer Auto-fill from a job link or from a pasted job description. | M |
+| FR-AUTO-02 | For a link, the system shall open the page and read its JobPosting data. When the page has none, it shall guess the job title and company from the page's title and details, and the work mode and job type from the page's text. | M |
+| FR-AUTO-03 | For pasted text, the system shall fill the job description with the text, and fill other fields only from clear signals (labelled lines such as "Location: Pune", or one unambiguous keyword). When signals conflict, the field is left blank. | M |
+| FR-AUTO-04 | Auto-fill shall fill only fields that are empty and never change what the user has typed (BR-16). Nothing is saved until the user clicks Save. | M |
+| FR-AUTO-05 | The form shall mark each auto-filled field until the user edits it, and show short notes: which fields could not be found, and what to do when a page can't be read (for example, "LinkedIn needs a login. Copy the job description and paste it instead."). | M |
+| FR-AUTO-06 | For a link, the system shall also fill the job posting URL, and the job source from the website (for example, naukri.com → Naukri; an unknown site → Company website). | S |
+| FR-AUTO-07 | A user can auto-fill from a link at most 10 times per day (BR-17). The form shows how many are left. | M |
+
+#### 6.7.1 What Auto-fill fills
+
+| Form field | From JobPosting data | From pasted text or page text |
+|---|---|---|
+| Job title | `title` | A labelled line ("Job title:", "Title:", "Role:", "Position:"); for a page, its title |
+| Company name | `hiringOrganization.name` | A labelled line ("Company:", "Company name:", "Organisation:"); for a page, its site name |
+| Location | `jobLocation.address` (city, state), or "Remote" for `jobLocationType: TELECOMMUTE` | A labelled line ("Location:"), or the only known city mentioned (the v1.3 city list) |
+| Work mode | `jobLocationType: TELECOMMUTE` → Remote | One clear keyword: remote / work from home → Remote, hybrid → Hybrid, on-site / work from office → Onsite |
+| Employment type | `employmentType`: FULL_TIME, PART_TIME, INTERN → Internship, CONTRACTOR or TEMPORARY → Contract | A labelled line ("Job type:", "Employment type:"), or one clear keyword (full-time, part-time, internship, contract role) |
+| Job description | `description`, as plain text | The pasted text itself |
+| Job posting URL | The link the user pasted | — |
+| Job source | From the link's website | — |
+
+Status, application date, resume and notes are never auto-filled.
+
+### 6.8 Later modules (summary only)
+
+| ID | Requirement | Priority |
+|---|---|---|
 | FR-DET-01 | My Details: quick details, certifications, projects and experience with copy buttons (v1.5). | L |
 | FR-INT-01 | Add, edit and delete interview rounds per application (round name, date/time, type, meeting link, notes, outcome). | L |
 | FR-EXP-01 | Export the user's applications to CSV. | L |
@@ -252,6 +286,8 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 | NFR-12 | Testability | Service-layer business rules (status transitions, ownership, duplicate detection) shall have unit tests. |
 | NFR-13 | Documentation | REST endpoints shall be documented with OpenAPI (Swagger UI). |
 | NFR-14 | Deployment | The application shall run with Docker Compose locally and be deployed to a public URL. |
+| NFR-15 | Accuracy | Auto-fill shall be checked by an automated test set of about 20 job postings with an answer key. A blank field is allowed; a wrong value is not (v1.4). |
+| NFR-16 | Security | Auto-fill shall open only public http/https pages, refuse links to private network addresses (such as `localhost` or `192.168.x.x`), send no cookies or login details, give up after 10 seconds and read at most 3 MB (v1.4, BR-18). |
 
 ---
 
@@ -274,6 +310,9 @@ Priorities in this section apply to v1.1. A **resume** is a named document (e.g.
 | BR-13 | Version numbers are assigned automatically (v1, v2, …) and never reused or renumbered, even after a version is deleted. |
 | BR-14 | Deleting a version or resume never deletes applications. Applications that used it show "Resume deleted", and must get a new version the next time they are edited. |
 | BR-15 | The "Other" job source text is optional and kept only when the job source is Other. Choosing any other source, or none, clears it. |
+| BR-16 | Auto-fill fills only empty fields. It never overwrites a field the user has typed in, and never saves anything by itself. |
+| BR-17 | A user can auto-fill from a link at most 10 times per day, counted in the app's time zone (default Asia/Kolkata). Every link attempt counts, even if the page can't be read. Auto-fill from pasted text has no limit. |
+| BR-18 | Auto-fill opens only the page the user pasted, plus at most 3 redirects, each checked against NFR-16. |
 
 ---
 
@@ -416,6 +455,18 @@ v1.0 is complete when all of the following are true:
 6. Applications saved before v1.3 keep their source unchanged.
 7. All of this works locally, in Docker and in the deployed app.
 
+### 11.3 Acceptance criteria (v1.4)
+
+1. Pasting a link to a career page with JobPosting data fills the job title, company, location, employment type, description, link and source, for the user to check.
+2. Pasting a job description fills the description, and other fields only when the text says them clearly.
+3. Fields the user has already typed in are never changed (BR-16).
+4. Auto-filled fields are marked, and notes say what couldn't be found or what to do instead.
+5. A page that can't be read (needs a login, blocks apps, times out) shows a helpful note and still fills the link and source.
+6. Links to private network addresses are refused (NFR-16).
+7. The 11th link fill in a day is refused with a clear message; pasted text still works (BR-17).
+8. The accuracy test set passes: no wrong values (NFR-15).
+9. All of this works locally, in Docker and in the deployed app.
+
 ---
 
 ## 12. Technology Stack
@@ -460,3 +511,4 @@ v1.0 is complete when all of the following are true:
 | 1.2 | 12 Dec 2026 | Sanika Bhatkar | v1.2 Quality and Motion: roadmap reordered (v1.2 redesign, v1.3 My Details, v1.4 Auto-fill, v1.5 Contacts); Settings page with tabs (FR-AUTH-08, FR-UI-02) |
 | 1.2.1 | 12 Dec 2026 | Sanika Bhatkar | FR-AUTO-01 moved to v1.4 to match the roadmap |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: location suggestions (FR-APP-12), more job sources and "Other" text (FR-APP-13, BR-15), acceptance criteria 11.2; roadmap: v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts |
+| 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.4 Auto-fill without AI: section 6.7 (FR-AUTO-01–07, 6.7.1), NFR-15–16, BR-16–18, acceptance criteria 11.3; later modules move to 6.8; AI auto-fill moved to Later |

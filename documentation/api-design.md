@@ -42,6 +42,7 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 20 | DELETE | `/api/resumes/{id}/versions/{versionId}` | Yes | Delete one version | FR-RES-07 |
 | 21 | GET | `/api/resumes/{id}/versions/{versionId}/file` | Yes | The PDF, for preview or download | FR-RES-05 |
 | 22 | GET | `/api/applications/locations` | Yes | The user's own past locations, for suggestions (v1.3) | FR-APP-12 |
+| 23 | POST | `/api/autofill` | Yes | Read a job link or pasted text and suggest form fields (v1.4) | FR-AUTO-01–07 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -95,6 +96,7 @@ When the frontend gets a `401` from any protected endpoint, it deletes the token
 | `409 Conflict` | Duplicate email, possible duplicate application, invalid status transition, or resume limit reached |
 | `413 Payload Too Large` | Uploaded file is over the size limit |
 | `415 Unsupported Media Type` | Uploaded file is not an accepted type |
+| `429 Too Many Requests` | Daily auto-fill limit reached (BR-17) |
 | `500 Internal Server Error` | Unexpected server error. No stack trace or internal details are returned. |
 
 `403 Forbidden` is not used in v1. There is only one user role, and ownership failures return `404`.
@@ -146,6 +148,7 @@ Every error uses the same structure (NFR-06):
 | `RESUME_LIMIT_REACHED` | 409 | 10 resumes, or 10 versions of one resume, already exist (BR-10) |
 | `FILE_TOO_LARGE` | 413 | Uploaded file is over 2 MB (BR-11) |
 | `UNSUPPORTED_FILE_TYPE` | 415 | Uploaded file is not a PDF (BR-11) |
+| `AUTOFILL_LIMIT_REACHED` | 429 | 10 link auto-fills already used today (BR-17) |
 | `INTERNAL_ERROR` | 500 | Anything unexpected |
 
 ### 2.6 Pagination
@@ -718,7 +721,69 @@ Response `204 No Content`. Deleting the only version deletes the resume. Applica
 
 ---
 
-## 10. Security and CORS Configuration
+## 10. Auto-fill (v1.4)
+
+### 10.1 `POST /api/autofill`
+
+Reads a job link or pasted job description and returns suggested values for the new application form (SRS 6.7). It saves nothing: the frontend fills only the empty fields (BR-16) and the user saves as usual with `POST /api/applications`.
+
+**Request** (exactly one of `url` and `text`)
+```json
+{ "url": "https://careers.example.com/jobs/1234" }
+```
+```json
+{ "text": "Job title: Backend Developer\nCompany: Acme\nLocation: Pune\n..." }
+```
+
+| Field | Rules |
+|---|---|
+| `url` | http or https, at most 2,000 characters, a public address (NFR-16) |
+| `text` | 1–20,000 characters |
+
+**Response `200 OK`**
+```json
+{
+  "method": "JOB_POSTING_DATA",
+  "fields": {
+    "companyName": "Acme",
+    "jobTitle": "Backend Developer",
+    "location": "Pune, Maharashtra",
+    "workMode": null,
+    "employmentType": "FULL_TIME",
+    "jobDescription": "About the role\n• Build APIs …",
+    "jobUrl": "https://careers.example.com/jobs/1234",
+    "jobSource": "COMPANY_WEBSITE"
+  },
+  "notes": ["Couldn't find the work mode."],
+  "linkFillsLeftToday": 7
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `method` | How the fields were found: `JOB_POSTING_DATA` (the page's JobPosting data), `PAGE_DETAILS` (a guess from the page's title and text), `PASTED_TEXT`, or `NOT_READABLE` (the page couldn't be opened or read; only `jobUrl` and `jobSource` are filled) |
+| `fields` | Every key is always present. `null` means "not found": the frontend leaves that field alone. Enum values as in 3.5. |
+| `notes` | Short sentences to show the user (FR-AUTO-05), for example "LinkedIn needs a login. Copy the job description and paste it instead." |
+| `linkFillsLeftToday` | Link fills left today, 0–10 (BR-17). Returned for text requests too. |
+
+A page that can't be read is not an error: it returns `200` with `method: NOT_READABLE` and a note, because the link and source are still useful.
+
+**Errors**
+
+| Case | Status | Code |
+|---|---|---|
+| Neither or both of `url` and `text`; `url` not http/https or too long; `text` blank or too long | 400 | `VALIDATION_FAILED` |
+| `url` points to a private network address (`localhost`, `10.x`, `192.168.x`, …) | 400 | `VALIDATION_FAILED` (field `url`: "This link can't be opened.") |
+| 10 link fills already used today | 429 | `AUTOFILL_LIMIT_REACHED` |
+
+How the backend reads a link:
+- It uses Java's built-in `HttpClient` with no cookies and no login details. It gives up after 10 seconds and reads at most 3 MB of HTML.
+- It follows at most 3 redirects, checking each new address (BR-18, NFR-16).
+- The daily count goes up before the page is opened, so failed attempts count too.
+
+---
+
+## 11. Security and CORS Configuration
 
 | Item | Setting |
 |---|---|
@@ -734,7 +799,7 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 
 ---
 
-## 11. Design Decisions
+## 12. Design Decisions
 
 | # | Decision | Reason |
 |---|---|---|
@@ -748,10 +813,13 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 8 | History in its own endpoint | Details and history can load in parallel, and only history needs reloading after a status change. |
 | 9 | Wrong current password returns `400`, not `401` | A `401` would make the frontend log the user out. |
 | 10 | Location suggestions come from the user's own data plus a city list in the frontend | No external places service: no API key, no cost, nothing sent to a third party, and still any place can be typed. |
+| 11 | Auto-fill returns suggestions and saves nothing | The user checks every value before saving, and the frontend can keep what they already typed (BR-16). |
+| 12 | Auto-fill reads links on the backend, not in the browser | Browsers block a page from reading other websites (CORS), and the backend can check addresses safely (NFR-16). |
+| 13 | Auto-fill without AI (JobPosting data and fixed rules) | Free, no API key, same answer every time, and easy to unit test. AI auto-fill is on the Later list. |
 
 ---
 
-## 12. Resolved Questions
+## 13. Resolved Questions
 
 | # | Question | Decision |
 |---|---|---|
@@ -770,3 +838,4 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 1.1 | 19 Nov 2026 | Sanika Bhatkar | Added `405 METHOD_NOT_ALLOWED`; health response shows probe groups |
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | Resume and version endpoints (section 9), `resumeVersionId` on applications and status changes, error codes `RESUME_LIMIT_REACHED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `GET /api/applications/locations` (7.8), `jobSourceOther`, new `JobSource` values, decision 10 |
+| 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.4: `POST /api/autofill` (section 10), `429 AUTOFILL_LIMIT_REACHED`, decisions 11–13; later sections renumbered 11–13 |
