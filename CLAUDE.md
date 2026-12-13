@@ -87,8 +87,8 @@ Fill the new application form from a job link or a pasted job description, witho
 | Step | Build | Status |
 |---|---|---|
 | A1 | v1.4 design in the four docs; AI auto-fill moved to Later | Done |
-| A2 | Backend: `autofill` package (safe page download, JobPosting data, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, unit tests | Next |
-| A3 | Backend: accuracy test set (about 20 made-up postings in the formats of real sites, with an answer key; blanks allowed, wrong values not) | |
+| A2 | Backend: `autofill` package (safe page download, JobPosting data, page-title guess, text rules, website → source), `autofill_usage` (V8) with the daily limit, `POST /api/autofill`, `429 AUTOFILL_LIMIT_REACHED`, 72 new unit tests (156 pass) | Done |
+| A3 | Backend: accuracy test set (about 20 made-up postings in the formats of real sites, with an answer key; blanks allowed, wrong values not) | Next |
 | A4 | Frontend: Auto-fill card on the new application form (Job link / Paste text), fills only empty fields, marks them, notes, link fills left today | |
 | A5 | Full Docker test, merge `v1.4` into `main`, live check with real career pages (V8 runs on TiDB on the first deploy) | |
 
@@ -170,6 +170,7 @@ Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then
 - `package-lock.json` must list all platforms. If it is regenerated, delete `node_modules` and `package-lock.json` first, then `npm install`, or the Linux Docker build fails.
 - Deployment settings (values live only on Render): backend env vars `DB_URL` (`jdbc:mysql://<TiDB host>:4000/trajectory?sslMode=VERIFY_IDENTITY`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (separate from local), `JWT_EXPIRATION_MINUTES`, `APP_TIMEZONE`, `CORS_ALLOWED_ORIGIN` (the static site's exact URL, no trailing slash), `PORT=8080`; health check `/actuator/health`. Static site: root `trajectory-frontend`, build `npm ci && npm run build`, publish `dist`, env `VITE_API_BASE_URL` (the backend's exact URL + `/api`; it is baked in at build time, so changing it needs a rebuild) and `NODE_VERSION=24`; rewrite rule `/*` → `/index.html`. Render may add letters to service names (the backend is `trajectory-api-xs0n`), so always copy URLs from the dashboard.
 - The free Render backend sleeps after 15 minutes idle; the first request then takes about a minute.
+- Auto-fill opens real web pages, which Claude's sandbox can't reach (no internet DNS there), so real career pages are tested on Sanika's laptop or the live site. The address check refuses `localhost`, so a local test page can't be auto-filled either; unit tests use a tiny built-in Java web server instead.
 - PowerShell: wrap secret values in single quotes (`$` inside double quotes is a variable). Avoid `$` in `.env` values too (Docker Compose treats it the same way).
 - `JAVA_HOME` must point to the Java 25 JDK (it once pointed to Java 17 and broke the Maven build).
 - IntelliJ's Maven sync once failed with "Unable to create injector" (Guice) on the Maven 3.10.0 wrapper; reopening the project from `pom.xml` fixed it. If it returns, set Maven home to Bundled or pin the wrapper to Maven 3.9.16.

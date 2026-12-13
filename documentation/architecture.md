@@ -101,9 +101,10 @@ com.trajectory
 ├── dashboard/       DashboardController, DashboardService, DTOs
 ├── file/            StoredFile and StoredFileData entities, FileStorageService (PDF check, size limit)   (v1.1)
 ├── resume/          ResumeController, ResumeService, Resume and ResumeVersion entities, repositories, DTOs (v1.1)
-├── autofill/        AutofillController, AutofillService, PageFetcher (safe page download), JobPostingReader
-│                    (JobPosting data), TextReader (rules for text), JobSiteSources (website → job source),
-│                    AutofillUsageRepository, DTOs (v1.4)
+├── autofill/        AutofillController, AutofillService, AddressChecker (public addresses only), PageFetcher
+│                    (safe page download), JobPostingReader (JobPosting data), PageDetailsReader (guess from the
+│                    page title), TextReader (rules for text), HtmlText, KnownPlaces (city list), JobSiteSources
+│                    (website → job source), AutofillUsageService and AutofillUsageRepository (daily limit), DTOs (v1.4)
 └── common/
     ├── config/      SecurityConfig, JwtConfig, CorsConfig, OpenApiConfig, ClockConfig
     ├── exception/   GlobalExceptionHandler, JsonAuthenticationEntryPoint, ErrorResponse, ErrorCode,
@@ -411,3 +412,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3.4 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D8: `Breadcrumb` component added (details and form pages); `PageHeader` removed |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: `utils/locations` |
 | 1.5 | 13 Dec 2026 | Sanika Bhatkar | v1.4 Auto-fill: `autofill` package, flow 4.3, `AutofillCard`, `AUTOFILL_DAILY_LIMIT`, decisions 11–12 |
+| 1.5.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4 A2: `autofill` package list matches the built code |
