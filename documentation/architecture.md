@@ -99,8 +99,12 @@ com.trajectory
 │                    JobApplication entity, StatusTransitionPolicy, DTOs, enums
 ├── history/         StatusHistoryService, StatusHistoryRepository, StatusHistory entity, DTOs
 ├── dashboard/       DashboardController, DashboardService, DTOs
-├── file/            StoredFile and StoredFileData entities, FileStorageService (PDF check, size limit)   (v1.1)
+├── file/            StoredFile and StoredFileData entities, FileStorageService (type check from content:
+│                    PDF, and JPG/PNG for certificates since v1.5; size limit)   (v1.1)
 ├── resume/          ResumeController, ResumeService, Resume and ResumeVersion entities, repositories, DTOs (v1.1)
+├── details/         My Details (v1.5): QuickDetail, Certification, Project and Experience, each with its
+│                    controller, service, repository, entity and DTOs; SensitiveDataGuard (BR-20: refuses
+│                    government ID numbers and passwords); YearMonthConverter (months stored as DATE)
 └── common/
     ├── config/      SecurityConfig, JwtConfig, CorsConfig, OpenApiConfig, ClockConfig
     ├── exception/   GlobalExceptionHandler, JsonAuthenticationEntryPoint, ErrorResponse, ErrorCode,
@@ -109,6 +113,8 @@ com.trajectory
 ```
 
 `StatusTransitionPolicy` holds the transition table from SRS 9.2 in one class, so it can be unit tested on its own (NFR-12) and used for both validation and `allowedNextStatuses`.
+
+`SensitiveDataGuard` is one class used by every My Details service, so the BR-20 check is the same everywhere and is unit tested on its own (NFR-12, NFR-15). It also checks the Aadhaar check digit (the Verhoeff algorithm), so most ordinary 12-digit numbers aren't refused.
 
 `ClockConfig` provides a `Clock` bean set to `app.timezone` (Asia/Kolkata). Every "today" check uses it (BR-03, BR-04), and tests can replace it with a fixed date.
 
@@ -196,7 +202,8 @@ sequenceDiagram
 ```
 src/
 ├── main.tsx, App.tsx       Entry point and routes
-├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes)
+├── api/                    Axios client and one module per resource (auth, applications, dashboard, users, resumes,
+│                           details (v1.5))
 ├── auth/                   AuthContext (current user, token, login/logout), ProtectedRoute
 ├── theme/                  ThemeContext (Light / Dark / System, saved in localStorage)
 ├── hooks/                  useLiveSummary (v1.2: the dashboard counts, loaded by Layout on every page
@@ -205,7 +212,9 @@ src/
 │                           useLandingMotion (landing page hero, moving card, scroll reveals)
 ├── pages/                  Landing, Login, Register, Dashboard, ApplicationsList,
 │                           ApplicationForm, ApplicationDetails, Resumes, NotFound,
-│                           settings/ (v1.2: Settings page with ProfileTab, SecurityTab, AppearanceTab)
+│                           settings/ (v1.2: Settings page with ProfileTab, SecurityTab, AppearanceTab),
+│                           details/ (v1.5: My Details page with QuickDetailsTab, CertificationsTab,
+│                           ProjectsTab, ExperienceTab)
 ├── components/             Shared UI: Layout (v1.2: sidebar beside the page, scrolls to the top on each page),
 │                           Sidebar (v1.2: logo, search with Ctrl K, links with counts, Pipeline shortcuts,
 │                           account menu at the bottom; hidden on phones),
@@ -213,7 +222,8 @@ src/
 │                           StatusBadge, Pagination, ConfirmDialog, EmptyState, Breadcrumb (v1.2),
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
 │                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
-│                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out)
+│                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out),
+│                           CopyButton (v1.5: copies a value and confirms with "Copied"), FilePreview (v1.5: PDF or image)
 ├── types/                  TypeScript types matching the API data shapes
 └── utils/                  Enum labels, date formatting, statusStyle (v1.2: each status's colours),
                             locations (v1.3: the built-in city list for location suggestions)
@@ -235,6 +245,10 @@ src/
 | `/settings/profile` | Settings: name and email (`/settings` and the old `/profile` redirect here) | Logged in |
 | `/settings/security` | Settings: change password (the old `/security` redirects here) | Logged in |
 | `/settings/appearance` | Settings: Light, Dark or System theme | Logged in |
+| `/details/quick` | My Details: quick details (`/details` redirects here) (v1.5) | Logged in |
+| `/details/certifications` | My Details: certifications | Logged in |
+| `/details/projects` | My Details: projects | Logged in |
+| `/details/experience` | My Details: experience | Logged in |
 | `*` | Not found | Public |
 
 `ProtectedRoute` redirects to `/login` when there's no token.
@@ -353,6 +367,8 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 8 | Spring Security's built-in JWT support (`spring-boot-starter-security-oauth2-resource-server`) instead of a hand-written filter or a third-party JWT library | Official, maintained by the Spring team and made for Spring Boot 4. Less security-critical code to write and maintain. |
 | 9 | Upload limits set in three layers: Nginx (`client_max_body_size`), Spring (`spring.servlet.multipart.max-file-size`) and the service (BR-11) | Each layer rejects an oversized upload early with a clear error. |
 | 10 | PDFs previewed by loading them with the user's token into a temporary browser URL | The file endpoint needs the JWT, so a plain link can't be used. Phones that can't show PDFs inline get "Open" and "Download" buttons instead. |
+| 11 | Copy buttons use the browser's Clipboard API (`navigator.clipboard.writeText`) | Built into every modern browser, so no library is needed. It works on `localhost` and HTTPS, which covers local, Docker and the deployed site. |
+| 12 | My Details is one page with tabs that have their own addresses, like Settings | One place for everything typed into forms, and Back and bookmarks still work. |
 
 ---
 
@@ -371,3 +387,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3.3 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D5–D6: `hooks/useLiveSummary`, `utils/statusStyle`; sidebar search, counts and Pipeline shortcuts |
 | 1.3.4 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D8: `Breadcrumb` component added (details and form pages); `PageHeader` removed |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: `utils/locations` |
+| 1.5 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `details` package, `SensitiveDataGuard`, certificate images in `file`, `/details/*` routes, `CopyButton`, `FilePreview`, decisions 11–12 |

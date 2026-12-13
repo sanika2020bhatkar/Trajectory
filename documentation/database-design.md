@@ -38,6 +38,11 @@ erDiagram
   RESUMES ||--|{ RESUME_VERSIONS : versions
   STORED_FILES ||--o| RESUME_VERSIONS : "file of"
   RESUME_VERSIONS |o--o{ JOB_APPLICATIONS : "sent with"
+  USERS ||--o{ QUICK_DETAILS : keeps
+  USERS ||--o{ CERTIFICATIONS : earned
+  STORED_FILES |o--o| CERTIFICATIONS : "file of"
+  USERS ||--o{ PROJECTS : built
+  USERS ||--o{ EXPERIENCES : worked
   USERS {
     bigint id PK
     varchar full_name
@@ -100,6 +105,54 @@ erDiagram
     bigint file_id FK, UK
     timestamp created_at
   }
+  QUICK_DETAILS {
+    bigint id PK
+    bigint user_id FK
+    varchar label
+    varchar detail_value
+    int position
+    timestamp created_at
+    timestamp updated_at
+  }
+  CERTIFICATIONS {
+    bigint id PK
+    bigint user_id FK
+    varchar name
+    varchar provider
+    varchar credential_id
+    varchar credential_url
+    date issue_date
+    date expiry_date
+    bigint file_id FK, UK
+    timestamp created_at
+    timestamp updated_at
+  }
+  PROJECTS {
+    bigint id PK
+    bigint user_id FK
+    varchar name
+    text description
+    varchar technologies
+    varchar project_url
+    varchar source_url
+    date start_month
+    date end_month
+    timestamp created_at
+    timestamp updated_at
+  }
+  EXPERIENCES {
+    bigint id PK
+    bigint user_id FK
+    varchar job_title
+    varchar company_name
+    varchar location
+    varchar employment_type
+    date start_month
+    date end_month
+    text description
+    timestamp created_at
+    timestamp updated_at
+  }
 ```
 
 GitHub renders this Mermaid block as a diagram automatically.
@@ -110,12 +163,14 @@ GitHub renders this Mermaid block as a diagram automatically.
 |---|---|---|
 | `users` → `job_applications` | One-to-many | Each application belongs to exactly one user. A user can have zero or more applications. |
 | `job_applications` → `application_status_history` | One-to-many | Each history entry belongs to exactly one application. An application has one or more entries (one is created on creation). |
-| `users` → `stored_files` | One-to-many | Every uploaded file belongs to one user. Generic, so v1.3 certificate PDFs reuse it. |
+| `users` → `stored_files` | One-to-many | Every uploaded file belongs to one user. Generic, so certificate files (v1.5) reuse it. |
 | `stored_files` → `stored_file_data` | One-to-one | The bytes live in a separate table, so listing files never loads them. |
 | `users` → `resumes` | One-to-many | A user has 0–10 resumes (BR-10). |
 | `resumes` → `resume_versions` | One-to-many | A resume has 1–10 versions (BR-10). |
 | `resume_versions` → `stored_files` | One-to-one | Each version points to exactly one PDF. |
 | `resume_versions` → `job_applications` | One-to-many (optional) | An application links to zero or one version; one version can be used for many applications. |
+| `users` → `quick_details`, `certifications`, `projects`, `experiences` | One-to-many | My Details (v1.5): 0–50 of each per user (BR-16). |
+| `certifications` → `stored_files` | One-to-one (optional) | A certification has zero or one file (BR-17). |
 
 ---
 
@@ -180,7 +235,7 @@ Allowed transitions are enforced in the service layer, not the database. See `SR
 | `id` | BIGINT | No | Auto-increment | PK | |
 | `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
 | `original_filename` | VARCHAR(255) | No | | | Name as uploaded |
-| `content_type` | VARCHAR(100) | No | | | `application/pdf` in v1.1 |
+| `content_type` | VARCHAR(100) | No | | | `application/pdf`; certificate files can also be `image/jpeg` or `image/png` (v1.5) |
 | `size_bytes` | INT | No | | | At most 2,097,152 (BR-11) |
 | `uploaded_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
 
@@ -218,6 +273,74 @@ Index: `idx_resume_user (user_id)`.
 
 Deleting a version or resume: the service deletes the versions' `stored_files` rows; the foreign keys then remove the bytes and the version rows, and set `job_applications.resume_version_id` to NULL.
 
+### 3.9 `quick_details` (v1.5)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `label` | VARCHAR(60) | No | | | e.g. "LinkedIn" |
+| `detail_value` | VARCHAR(2000) | No | | | The text to copy. Named `detail_value` because `value` is a MySQL keyword. |
+| `position` | INT | No | | | Order on the page, 0 first (BR-19) |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_quick_user_position (user_id, position)`.
+
+### 3.10 `certifications` (v1.5)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `name` | VARCHAR(150) | No | | | e.g. "AWS Cloud Practitioner" |
+| `provider` | VARCHAR(150) | Yes | | | e.g. "Amazon Web Services" |
+| `credential_id` | VARCHAR(100) | Yes | | | |
+| `credential_url` | VARCHAR(2048) | Yes | | | |
+| `issue_date` | DATE | Yes | | | |
+| `expiry_date` | DATE | Yes | | | NULL means no expiry |
+| `file_id` | BIGINT | Yes | | UNIQUE, FK → `stored_files.id`, ON DELETE SET NULL | The certificate file (BR-17) |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_cert_user (user_id)`. "Expired" and "Expires soon" are worked out when reading (BR-18), not stored. Deleting a certification, or replacing or removing its file, makes the service delete the old `stored_files` row too.
+
+### 3.11 `projects` (v1.5)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `name` | VARCHAR(150) | No | | | |
+| `description` | TEXT | Yes | | | Up to 5,000 characters |
+| `technologies` | VARCHAR(500) | Yes | | | |
+| `project_url` | VARCHAR(2048) | Yes | | | Live demo or write-up |
+| `source_url` | VARCHAR(2048) | Yes | | | e.g. GitHub |
+| `start_month` | DATE | Yes | | | First day of the month (BR-21) |
+| `end_month` | DATE | Yes | | | First day of the month |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_project_user (user_id)`.
+
+### 3.12 `experiences` (v1.5)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `job_title` | VARCHAR(150) | No | | | |
+| `company_name` | VARCHAR(150) | No | | | |
+| `location` | VARCHAR(150) | Yes | | | |
+| `employment_type` | VARCHAR(20) | Yes | | | Same values as `job_applications.employment_type` |
+| `start_month` | DATE | No | | | First day of the month (BR-21) |
+| `end_month` | DATE | Yes | | | NULL means a current role |
+| `description` | TEXT | Yes | | | Up to 5,000 characters |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_exp_user (user_id)`.
+
 ---
 
 ## 4. Indexes
@@ -229,6 +352,8 @@ Deleting a version or resume: the service deletes the versions' `stored_files` r
 | `job_applications` | `idx_app_user_updated` | `user_id`, `updated_at` | Recently updated list, default sort |
 | `job_applications` | `idx_app_user_date` | `user_id`, `application_date` | Sort by application date |
 | `application_status_history` | `idx_hist_app_changed` | `application_id`, `changed_at` | Timeline on the details page |
+| `quick_details` | `idx_quick_user_position` | `user_id`, `position` | Quick details in the user's order |
+| `certifications`, `projects`, `experiences` | `idx_cert_user`, `idx_project_user`, `idx_exp_user` | `user_id` | Each My Details tab (at most 50 rows, sorted in memory) |
 
 Search by company or job title uses `LIKE '%term%'`, which can't use an index. That's acceptable at v1 scale, since every query is already narrowed to one user's rows by `user_id`.
 
@@ -251,6 +376,10 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 | 11 | File bytes in a separate `stored_file_data` table | Listing resumes and versions reads only small rows; the PDF is read only when previewed or downloaded. |
 | 12 | Applications link to a version, not a resume | An application must show exactly what was sent, even after newer versions are uploaded. |
 | 13 | ON DELETE SET NULL for `job_applications.resume_version_id` | Deleting a resume never deletes applications (BR-14). |
+| 14 | My Details uses four small tables, not one table with a "type" column | Each section has different fields and rules; separate tables keep every column meaningful and validated. |
+| 15 | Month dates stored as DATE on the first of the month | Sorting and comparing work like any date, and no custom type is needed (BR-21). |
+| 16 | Quick details keep an explicit `position` | The user sets the order (BR-19). Moving one up or down swaps two positions. |
+| 17 | ON DELETE SET NULL for `certifications.file_id` | The service deletes the file itself; if a file row ever goes first, the certification stays. |
 
 ---
 
@@ -269,6 +398,9 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V7__add_job_source_other_to_job_applications.sql` | `job_applications.job_source_other` (v1.3) |
 | `V8__create_autofill_usage_table.sql` | `autofill_usage`, the daily limit for Auto-fill (v1.4) |
 | `V9__drop_autofill_usage_table.sql` | Drops `autofill_usage` again: Auto-fill was withdrawn in v1.4.1 |
+| `V10__create_quick_details_table.sql` | `quick_details` (v1.5) |
+| `V11__create_certifications_table.sql` | `certifications` (v1.5) |
+| `V12__create_projects_and_experiences_tables.sql` | `projects` and `experiences` (v1.5) |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
@@ -294,3 +426,4 @@ Each item below will be a new migration.
 | 1.1.1 | 7 Dec 2026 | Sanika Bhatkar | `resumes.last_version_number`, so version numbers are never reused (BR-13) |
 | 1.2 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `job_applications.job_source_other` (V7), new `job_source` values |
 | 1.2.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4 and v1.4.1: V8 created `autofill_usage`, V9 dropped it when Auto-fill was withdrawn |
+| 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `quick_details`, `certifications`, `projects`, `experiences` (3.9–3.12), migrations V10–V12, decisions 14–17 |

@@ -42,6 +42,26 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 20 | DELETE | `/api/resumes/{id}/versions/{versionId}` | Yes | Delete one version | FR-RES-07 |
 | 21 | GET | `/api/resumes/{id}/versions/{versionId}/file` | Yes | The PDF, for preview or download | FR-RES-05 |
 | 22 | GET | `/api/applications/locations` | Yes | The user's own past locations, for suggestions (v1.3) | FR-APP-12 |
+| 23 | GET | `/api/details/quick` | Yes | List quick details in the user's order (v1.5) | FR-DET-02 |
+| 24 | POST | `/api/details/quick` | Yes | Add a quick detail | FR-DET-02 |
+| 25 | PUT | `/api/details/quick/{id}` | Yes | Edit a quick detail | FR-DET-02 |
+| 26 | DELETE | `/api/details/quick/{id}` | Yes | Delete a quick detail | FR-DET-02 |
+| 27 | PUT | `/api/details/quick/order` | Yes | Save a new order | FR-DET-02 |
+| 28 | GET | `/api/details/certifications` | Yes | List certifications | FR-DET-03, 05 |
+| 29 | POST | `/api/details/certifications` | Yes | Add a certification | FR-DET-03 |
+| 30 | PUT | `/api/details/certifications/{id}` | Yes | Edit a certification | FR-DET-03 |
+| 31 | DELETE | `/api/details/certifications/{id}` | Yes | Delete a certification and its file | FR-DET-03 |
+| 32 | PUT | `/api/details/certifications/{id}/file` | Yes | Attach or replace its file (multipart) | FR-DET-04 |
+| 33 | DELETE | `/api/details/certifications/{id}/file` | Yes | Remove its file | FR-DET-04 |
+| 34 | GET | `/api/details/certifications/{id}/file` | Yes | The file, for preview or download | FR-DET-04 |
+| 35 | GET | `/api/details/projects` | Yes | List projects | FR-DET-06 |
+| 36 | POST | `/api/details/projects` | Yes | Add a project | FR-DET-06 |
+| 37 | PUT | `/api/details/projects/{id}` | Yes | Edit a project | FR-DET-06 |
+| 38 | DELETE | `/api/details/projects/{id}` | Yes | Delete a project | FR-DET-06 |
+| 39 | GET | `/api/details/experience` | Yes | List experience entries | FR-DET-07 |
+| 40 | POST | `/api/details/experience` | Yes | Add an experience entry | FR-DET-07 |
+| 41 | PUT | `/api/details/experience/{id}` | Yes | Edit an experience entry | FR-DET-07 |
+| 42 | DELETE | `/api/details/experience/{id}` | Yes | Delete an experience entry | FR-DET-07 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -58,6 +78,7 @@ Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 | Field names | camelCase (`companyName`, `applicationDate`) |
 | Enum values | UPPER_SNAKE_CASE strings (`IN_PROGRESS`, `COMPANY_WEBSITE`). The frontend maps them to display labels. |
 | Dates | `yyyy-MM-dd` (e.g. `2026-11-05`) |
+| Months | `yyyy-MM` (e.g. `2026-03`), for project and experience dates (v1.5, BR-21) |
 | Timestamps | ISO 8601 in UTC (e.g. `2026-11-05T05:39:24Z`) |
 | "Today" | Every "today" check (BR-03, BR-04) uses the `app.timezone` setting, default `Asia/Kolkata`, not the server's UTC clock |
 | IDs | Numbers (JSON `number`, Java `Long`) |
@@ -92,7 +113,7 @@ When the frontend gets a `401` from any protected endpoint, it deletes the token
 | `401 Unauthorized` | Not logged in, bad token, or wrong login credentials |
 | `404 Not Found` | Resource doesn't exist or isn't the user's |
 | `405 Method Not Allowed` | The URL exists but not for that HTTP method (e.g. `GET /api/auth/login`) |
-| `409 Conflict` | Duplicate email, possible duplicate application, invalid status transition, or resume limit reached |
+| `409 Conflict` | Duplicate email, possible duplicate application, invalid status transition, or a resume or My Details limit reached |
 | `413 Payload Too Large` | Uploaded file is over the size limit |
 | `415 Unsupported Media Type` | Uploaded file is not an accepted type |
 | `500 Internal Server Error` | Unexpected server error. No stack trace or internal details are returned. |
@@ -144,8 +165,9 @@ Every error uses the same structure (NFR-06):
 | `POSSIBLE_DUPLICATE` | 409 | Creating an application that looks like an existing one (BR-06) |
 | `INVALID_STATUS_TRANSITION` | 409 | Status change not allowed by SRS 9.2 (BR-05, BR-07) |
 | `RESUME_LIMIT_REACHED` | 409 | 10 resumes, or 10 versions of one resume, already exist (BR-10) |
+| `MY_DETAILS_LIMIT_REACHED` | 409 | 50 items already exist in that My Details section (BR-16) |
 | `FILE_TOO_LARGE` | 413 | Uploaded file is over 2 MB (BR-11) |
-| `UNSUPPORTED_FILE_TYPE` | 415 | Uploaded file is not a PDF (BR-11) |
+| `UNSUPPORTED_FILE_TYPE` | 415 | Uploaded file is not an accepted type: a PDF for resumes (BR-11); a PDF, JPG or PNG for certificates (BR-17) |
 | `INTERNAL_ERROR` | 500 | Anything unexpected |
 
 ### 2.6 Pagination
@@ -718,7 +740,117 @@ Response `204 No Content`. Deleting the only version deletes the resume. Applica
 
 ---
 
-## 10. Security and CORS Configuration
+## 10. My Details (v1.5)
+
+Every endpoint here works only on the logged-in user's own items; another user's item returns `404 NOT_FOUND` (BR-01). Each section holds at most 50 items (BR-16), so lists aren't paginated.
+
+**Refused values (BR-20).** On every create and edit, the backend refuses government ID numbers and passwords with `400 VALIDATION_FAILED` and a field error, for example:
+
+| Case | Field message |
+|---|---|
+| A quick detail label names a government ID or a password ("Aadhaar", "PAN", "Passport", "Voter ID", "Driving licence", "Password") | "Government ID numbers and passwords can't be saved in My Details." |
+| Any text value looks like an Aadhaar number (12 digits, alone or in groups of 4, with a valid Aadhaar check digit) | "This looks like an Aadhaar number. Government ID numbers can't be saved in My Details." |
+| Any text value looks like a PAN (e.g. `ABCPE1234F`) | "This looks like a PAN. Government ID numbers can't be saved in My Details." |
+
+**Limit reached.** A create beyond 50 returns `409 MY_DETAILS_LIMIT_REACHED`, e.g. "You can keep up to 50 certifications. Delete one to add another."
+
+### 10.1 Quick details
+
+`QuickDetailResponse`:
+```json
+{ "id": 4, "label": "LinkedIn", "value": "https://www.linkedin.com/in/example", "position": 2 }
+```
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `GET /api/details/quick` | | `200`: array, by `position` |
+| `POST /api/details/quick` | `{ "label": "LinkedIn", "value": "https://…" }` | `201`: `QuickDetailResponse`, added at the end (BR-19) |
+| `PUT /api/details/quick/{id}` | Same as POST | `200`: `QuickDetailResponse` |
+| `DELETE /api/details/quick/{id}` | | `204`. Later items move up one place. |
+| `PUT /api/details/quick/order` | `{ "ids": [7, 4, 9] }`: every one of the user's quick detail IDs, once each, in the new order | `200`: the array in the new order. `400 VALIDATION_FAILED` if the list is missing an ID, repeats one, or has another user's ID. |
+
+Rules: `label` 1–60 characters, `value` 1–2,000 (SRS 6.7.1).
+
+### 10.2 Certifications
+
+`CertificationResponse`:
+```json
+{
+  "id": 3,
+  "name": "AWS Certified Cloud Practitioner",
+  "provider": "Amazon Web Services",
+  "credentialId": "ABC123XYZ",
+  "credentialUrl": "https://www.credly.com/badges/…",
+  "issueDate": "2026-03-10",
+  "expiryDate": "2029-03-10",
+  "expiryStatus": "ACTIVE",
+  "file": { "originalFilename": "aws-ccp.pdf", "contentType": "application/pdf", "sizeBytes": 184320, "uploadedAt": "2026-12-13T09:30:00Z" },
+  "createdAt": "2026-12-13T09:29:00Z",
+  "updatedAt": "2026-12-13T09:30:00Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `expiryStatus` | `EXPIRED`, `EXPIRES_SOON` (today up to 60 days ahead) or `ACTIVE` (BR-18); `null` when there is no expiry date |
+| `file` | `null` when no file is attached |
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `GET /api/details/certifications` | | `200`: array, newest issue date first (no date last) |
+| `POST /api/details/certifications` | JSON: `name`, `provider`, `credentialId`, `credentialUrl`, `issueDate`, `expiryDate` | `201`: `CertificationResponse` |
+| `PUT /api/details/certifications/{id}` | Same as POST (the file is unchanged) | `200`: `CertificationResponse` |
+| `DELETE /api/details/certifications/{id}` | | `204`; the file is deleted too |
+| `PUT /api/details/certifications/{id}/file` | `multipart/form-data`: `file` (PDF, JPG or PNG, at most 2 MB, BR-17) | `200`: `CertificationResponse`. Replaces any earlier file. `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_FILE_TYPE` ("Only PDF, JPG and PNG files are accepted.") |
+| `DELETE /api/details/certifications/{id}/file` | | `200`: `CertificationResponse` with `file: null` |
+| `GET /api/details/certifications/{id}/file` | | The bytes, with the stored `Content-Type` and `Content-Disposition: inline; filename="…"`. `404` if there is no file. |
+
+Rules: SRS 6.7.1. `expiryDate` before `issueDate`, or `issueDate` in the future, is `400 VALIDATION_FAILED`.
+
+### 10.3 Projects
+
+`ProjectResponse`:
+```json
+{
+  "id": 5,
+  "name": "Trajectory",
+  "description": "A job application tracker…",
+  "technologies": "Java, Spring Boot, React, MySQL",
+  "projectUrl": "https://example.onrender.com",
+  "sourceUrl": "https://github.com/example/trajectory",
+  "startMonth": "2026-11",
+  "endMonth": null,
+  "createdAt": "2026-12-13T09:29:00Z",
+  "updatedAt": "2026-12-13T09:29:00Z"
+}
+```
+
+`GET /api/details/projects` (`200`: array, newest start month first, no month last), `POST` (`201`), `PUT /{id}` (`200`), `DELETE /{id}` (`204`). The request has every field above except `id` and the timestamps. Rules: SRS 6.7.1; months are `yyyy-MM`.
+
+### 10.4 Experience
+
+`ExperienceResponse`:
+```json
+{
+  "id": 8,
+  "jobTitle": "Software Engineering Intern",
+  "companyName": "Acme Labs",
+  "location": "Pune",
+  "employmentType": "INTERNSHIP",
+  "startMonth": "2026-06",
+  "endMonth": null,
+  "current": true,
+  "description": "Built REST APIs…",
+  "createdAt": "2026-12-13T09:29:00Z",
+  "updatedAt": "2026-12-13T09:29:00Z"
+}
+```
+
+`current` is `true` when `endMonth` is `null`. `GET /api/details/experience` (`200`: current roles first, then the latest end month, then the latest start month), `POST` (`201`), `PUT /{id}` (`200`), `DELETE /{id}` (`204`). The request has `jobTitle`, `companyName`, `location`, `employmentType`, `startMonth`, `endMonth` and `description`. `employmentType` uses the same values as applications (3.5). Rules: SRS 6.7.1.
+
+---
+
+## 11. Security and CORS Configuration
 
 | Item | Setting |
 |---|---|
@@ -734,7 +866,7 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 
 ---
 
-## 11. Design Decisions
+## 12. Design Decisions
 
 | # | Decision | Reason |
 |---|---|---|
@@ -748,10 +880,14 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 8 | History in its own endpoint | Details and history can load in parallel, and only history needs reloading after a status change. |
 | 9 | Wrong current password returns `400`, not `401` | A `401` would make the frontend log the user out. |
 | 10 | Location suggestions come from the user's own data plus a city list in the frontend | No external places service: no API key, no cost, nothing sent to a third party, and still any place can be typed. |
+| 11 | My Details lists aren't paginated | At most 50 items per section (BR-16), so one response is small and the page can sort and copy without extra calls. |
+| 12 | Reordering sends the full list of IDs | One request saves any move, and the backend can check that nothing is missing or foreign. |
+| 13 | The government ID check runs on the backend | Frontend checks can be skipped by calling the API directly (NFR-05, NFR-15). |
+| 14 | Months use `yyyy-MM` | Matches the browser's month picker, and avoids a made-up day. |
 
 ---
 
-## 12. Resolved Questions
+## 13. Resolved Questions
 
 | # | Question | Decision |
 |---|---|---|
@@ -770,3 +906,4 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 1.1 | 19 Nov 2026 | Sanika Bhatkar | Added `405 METHOD_NOT_ALLOWED`; health response shows probe groups |
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | Resume and version endpoints (section 9), `resumeVersionId` on applications and status changes, error codes `RESUME_LIMIT_REACHED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `GET /api/applications/locations` (7.8), `jobSourceOther`, new `JobSource` values, decision 10 |
+| 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: endpoints 23–42 (section 10), months `yyyy-MM`, `MY_DETAILS_LIMIT_REACHED`, certificate file types, decisions 11–14; later sections renumbered 11–13 |
