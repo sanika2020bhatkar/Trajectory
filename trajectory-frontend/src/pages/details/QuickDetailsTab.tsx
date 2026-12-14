@@ -14,15 +14,12 @@ import CopyButton from '../../components/CopyButton'
 import Field, { inputClass } from '../../components/Field'
 import { FormError, saveButtonClass } from '../../components/SettingsCard'
 import type { QuickDetail, QuickDetailRequest } from '../../types/api'
+import { ICONS, iconButton, secondaryButton } from './styles'
+import { Icon, PlusIcon, PrivacyNote } from './ui'
 
 // Labels people type into most forms (FR-DET-02). Offered when the list is empty,
 // and as suggestions while typing a label.
 const SUGGESTED_LABELS = ['Full name', 'Email', 'Phone', 'LinkedIn', 'GitHub', 'Portfolio', 'Address', 'Skills']
-
-const secondaryButton =
-    'inline-flex h-11 items-center rounded-[0.625rem] border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50'
-const iconButton =
-    'flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-soft hover:bg-surface-2 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
 
 // What the form is doing: nothing, adding a new detail (maybe with a suggested label), or editing one.
 type Mode = { kind: 'none' } | { kind: 'add'; label: string } | { kind: 'edit'; id: number }
@@ -222,7 +219,7 @@ function QuickDetailsTab() {
                                                 aria-label={`Move ${item.label} up`}
                                                 className={iconButton}
                                             >
-                                                <Icon d="M12 19V5M6 11l6-6 6 6" />
+                                                <Icon d={ICONS.up} />
                                             </button>
                                             <button
                                                 type="button"
@@ -232,7 +229,7 @@ function QuickDetailsTab() {
                                                 aria-label={`Move ${item.label} down`}
                                                 className={iconButton}
                                             >
-                                                <Icon d="M12 5v14M6 13l6 6 6-6" />
+                                                <Icon d={ICONS.down} />
                                             </button>
                                             <button
                                                 type="button"
@@ -240,7 +237,7 @@ function QuickDetailsTab() {
                                                 aria-label={`Edit ${item.label}`}
                                                 className={iconButton}
                                             >
-                                                <Icon d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />
+                                                <Icon d={ICONS.edit} />
                                             </button>
                                             <button
                                                 type="button"
@@ -248,7 +245,7 @@ function QuickDetailsTab() {
                                                 aria-label={`Delete ${item.label}`}
                                                 className={iconButton}
                                             >
-                                                <Icon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                                                <Icon d={ICONS.delete} />
                                             </button>
                                         </span>
                                     </div>
@@ -270,21 +267,6 @@ function QuickDetailsTab() {
                 "{pendingDelete?.label}" will be removed from My Details. This can't be undone.
             </ConfirmDialog>
         </div>
-    )
-}
-
-// The reminder that ID numbers and passwords don't belong here (FR-DET-09, BR-20).
-function PrivacyNote() {
-    return (
-        <p className="flex gap-2.5 rounded-[0.625rem] border border-line bg-surface-2 px-4 py-3 text-[0.8125rem] text-ink-soft">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-px size-4 shrink-0">
-                <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
-            </svg>
-            <span>
-                Don't save government ID numbers (Aadhaar, PAN, passport, voter ID, driving licence) or passwords
-                here. Trajectory refuses them to keep you safe.
-            </span>
-        </p>
     )
 }
 
@@ -387,22 +369,6 @@ function DetailForm({ title, initial, suggestions, submitLabel, onSubmit, onCanc
                 </button>
             </div>
         </form>
-    )
-}
-
-function Icon({ d }: { d: string }) {
-    return (
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[1.0625rem]">
-            <path d={d} />
-        </svg>
-    )
-}
-
-function PlusIcon({ small = false }: { small?: boolean }) {
-    return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className={small ? 'size-3.5' : 'size-4'}>
-            <path d="M12 5v14M5 12h14" />
-        </svg>
     )
 }
 

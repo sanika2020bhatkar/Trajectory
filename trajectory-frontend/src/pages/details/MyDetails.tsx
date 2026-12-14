@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router'
 import gsap from 'gsap'
 import { prefersReducedMotion } from '../../motion/usePageEnter'
+import CertificationsTab from './CertificationsTab'
 import ComingSoonTab from './ComingSoonTab'
 import QuickDetailsTab from './QuickDetailsTab'
 
@@ -18,7 +19,7 @@ const TABS = [
         id: 'certifications',
         label: 'Certifications',
         icon: 'M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.5 13.5 7 21l5-3 5 3-1.5-7.5',
-        Panel: () => <ComingSoonTab title="Certifications are coming next" />,
+        Panel: CertificationsTab,
     },
     {
         id: 'projects',

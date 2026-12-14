@@ -200,3 +200,35 @@ export type QuickDetailRequest = {
     label: string
     value: string
 }
+
+export type ExpiryStatus = 'ACTIVE' | 'EXPIRES_SOON' | 'EXPIRED'
+
+export type CertificationFile = {
+    originalFilename: string
+    contentType: string // application/pdf, image/jpeg or image/png
+    sizeBytes: number
+    uploadedAt: string
+}
+
+export type Certification = {
+    id: number
+    name: string
+    provider: string | null
+    credentialId: string | null
+    credentialUrl: string | null
+    issueDate: string | null // "2026-03-10"
+    expiryDate: string | null // null = no expiry
+    expiryStatus: ExpiryStatus | null // null when there is no expiry date
+    file: CertificationFile | null
+    createdAt: string
+    updatedAt: string
+}
+
+export type CertificationRequest = {
+    name: string
+    provider: string | null
+    credentialId: string | null
+    credentialUrl: string | null
+    issueDate: string | null
+    expiryDate: string | null
+}

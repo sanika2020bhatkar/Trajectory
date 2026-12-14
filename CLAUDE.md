@@ -93,8 +93,8 @@ One page, "My Details", for everything Sanika types again and again into job app
 | M3 | Backend: certifications (V11, endpoints 28–34), certificate files PDF/JPG/PNG (`FileStorageService.storeCertificateFile`), expiry status, 14 new unit tests (152 pass) | Done |
 | M4 | Backend: projects and experience (V12, endpoints 35–42), months as `yyyy-MM` stored as the first of the month (`YearMonthConverter`), 14 new unit tests (166 pass) | Done |
 | M5 | Frontend: My Details page with tabs (`/details/:tab`), sidebar link, `CopyButton`, Quick details tab (add, edit, delete, move up/down, suggested labels, privacy note) | Done |
-| M6 | Frontend: Certifications tab (file upload, PDF or image preview, Expired / Expires soon) | Next |
-| M7 | Frontend: Projects and Experience tabs, "Copy all" | |
+| M6 | Frontend: Certifications tab (file upload, PDF or image preview with `FilePreview`, Expired / Expires soon, Copy all) | Done |
+| M7 | Frontend: Projects and Experience tabs, "Copy all" | Next |
 | M8 | Full Docker test, merge `v1.5` into `main`, live check (V10–V12 run on TiDB) | |
 
 v1.5 decisions (Sanika, 13 Dec 2026): all four sections in v1.5; a new sidebar page with tabs (not inside Settings); certificate files can be PDF, JPG or PNG (max 2 MB, checked by content, stored in `stored_files`); government ID numbers and passwords are refused on the backend (labels such as Aadhaar, PAN, passport, voter ID, driving licence, password; values that look like an Aadhaar number with a valid check digit, or a PAN) and the page explains why. Max 50 items per section. Quick details can be moved up and down. Project and experience dates are months (`yyyy-MM` in the API, stored as the first day of the month). Copying uses the browser's Clipboard API (no library).
