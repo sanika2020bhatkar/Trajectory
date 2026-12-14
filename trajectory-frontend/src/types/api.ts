@@ -232,3 +232,34 @@ export type CertificationRequest = {
     issueDate: string | null
     expiryDate: string | null
 }
+
+export type Project = {
+    id: number
+    name: string
+    description: string | null
+    technologies: string | null
+    projectUrl: string | null
+    sourceUrl: string | null
+    startMonth: string | null // "2026-03"
+    endMonth: string | null
+    createdAt: string
+    updatedAt: string
+}
+
+export type ProjectRequest = Omit<Project, 'id' | 'createdAt' | 'updatedAt'>
+
+export type Experience = {
+    id: number
+    jobTitle: string
+    companyName: string
+    location: string | null
+    employmentType: EmploymentType | null
+    startMonth: string // "2025-06"
+    endMonth: string | null // null = works here now
+    current: boolean
+    description: string | null
+    createdAt: string
+    updatedAt: string
+}
+
+export type ExperienceRequest = Omit<Experience, 'id' | 'current' | 'createdAt' | 'updatedAt'>

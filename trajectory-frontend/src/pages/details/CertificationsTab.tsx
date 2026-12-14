@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toErrorResponse } from '../../api/client'
 import {
@@ -22,7 +21,7 @@ import { FormError, saveButtonClass } from '../../components/SettingsCard'
 import type { Certification, CertificationRequest, ExpiryStatus } from '../../types/api'
 import { formatBytes, formatDate, todayIso } from '../../utils/labels'
 import { ICONS, iconButton, secondaryButton, smallButton } from './styles'
-import { Icon, PlusIcon, PrivacyNote } from './ui'
+import { Icon, PlusIcon, PrivacyNote, Row } from './ui'
 
 type Mode = { kind: 'none' } | { kind: 'add' } | { kind: 'edit'; id: number }
 
@@ -367,15 +366,6 @@ function CertificationCard({ certification: c, onChanged, onEdit, onDelete, onRe
                 )}
             </div>
         </article>
-    )
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div className="flex min-w-0 flex-col gap-1">
-            <dt className="text-[0.75rem] font-semibold tracking-[0.04em] text-muted uppercase">{label}</dt>
-            <dd className="flex min-w-0 items-center gap-2">{children}</dd>
-        </div>
     )
 }
 

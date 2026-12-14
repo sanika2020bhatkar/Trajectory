@@ -3,7 +3,8 @@ import { Navigate, NavLink, useParams } from 'react-router'
 import gsap from 'gsap'
 import { prefersReducedMotion } from '../../motion/usePageEnter'
 import CertificationsTab from './CertificationsTab'
-import ComingSoonTab from './ComingSoonTab'
+import ExperienceTab from './ExperienceTab'
+import ProjectsTab from './ProjectsTab'
 import QuickDetailsTab from './QuickDetailsTab'
 
 // The tabs (FR-DET-01). Each has its own address (/details/quick, /details/certifications, ...),
@@ -25,13 +26,13 @@ const TABS = [
         id: 'projects',
         label: 'Projects',
         icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-        Panel: () => <ComingSoonTab title="Projects are coming next" />,
+        Panel: ProjectsTab,
     },
     {
         id: 'experience',
         label: 'Experience',
         icon: 'M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
-        Panel: () => <ComingSoonTab title="Experience is coming next" />,
+        Panel: ExperienceTab,
     },
 ]
 

@@ -160,3 +160,14 @@ export function initials(fullName: string): string {
     const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.[0] ?? '')
     return letters.toUpperCase()
 }
+
+// "2026-03" -> "Mar 2026" (project and experience dates are months, BR-21).
+export function formatMonth(isoMonth: string): string {
+    const [year, month] = isoMonth.split('-').map(Number)
+    return new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+}
+
+// This month as "2026-12", in the viewer's own time zone.
+export function currentMonthIso(): string {
+    return todayIso().slice(0, 7)
+}

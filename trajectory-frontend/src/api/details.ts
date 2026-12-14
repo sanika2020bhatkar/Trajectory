@@ -1,4 +1,13 @@
-import type { Certification, CertificationRequest, QuickDetail, QuickDetailRequest } from '../types/api'
+import type {
+    Certification,
+    CertificationRequest,
+    Experience,
+    ExperienceRequest,
+    Project,
+    ProjectRequest,
+    QuickDetail,
+    QuickDetailRequest,
+} from '../types/api'
 import { api } from './client'
 
 // My Details (api-design.md section 10). The limit is from BR-16; the backend checks it too.
@@ -85,4 +94,46 @@ export async function removeCertificationFile(id: number): Promise<Certification
 export async function fetchCertificationFile(id: number): Promise<Blob> {
     const response = await api.get<Blob>(`/details/certifications/${id}/file`, { responseType: 'blob' })
     return response.data
+}
+
+// ---- Projects (10.3) ----
+
+export async function listProjects(): Promise<Project[]> {
+    const response = await api.get<Project[]>('/details/projects')
+    return response.data
+}
+
+export async function createProject(request: ProjectRequest): Promise<Project> {
+    const response = await api.post<Project>('/details/projects', request)
+    return response.data
+}
+
+export async function updateProject(id: number, request: ProjectRequest): Promise<Project> {
+    const response = await api.put<Project>(`/details/projects/${id}`, request)
+    return response.data
+}
+
+export async function deleteProject(id: number): Promise<void> {
+    await api.delete(`/details/projects/${id}`)
+}
+
+// ---- Experience (10.4) ----
+
+export async function listExperience(): Promise<Experience[]> {
+    const response = await api.get<Experience[]>('/details/experience')
+    return response.data
+}
+
+export async function createExperience(request: ExperienceRequest): Promise<Experience> {
+    const response = await api.post<Experience>('/details/experience', request)
+    return response.data
+}
+
+export async function updateExperience(id: number, request: ExperienceRequest): Promise<Experience> {
+    const response = await api.put<Experience>(`/details/experience/${id}`, request)
+    return response.data
+}
+
+export async function deleteExperience(id: number): Promise<void> {
+    await api.delete(`/details/experience/${id}`)
 }
