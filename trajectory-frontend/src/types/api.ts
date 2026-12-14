@@ -187,3 +187,16 @@ export type Resume = {
     createdAt: string
     versions: ResumeVersion[] // newest first
 }
+
+// v1.5 My Details
+export type QuickDetail = {
+    id: number
+    label: string
+    value: string
+    position: number // 0 = first
+}
+
+export type QuickDetailRequest = {
+    label: string
+    value: string
+}

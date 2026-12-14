@@ -92,8 +92,8 @@ One page, "My Details", for everything Sanika types again and again into job app
 | M2 | Backend: quick details (V10, endpoints 23–27, reorder) and `SensitiveDataGuard` (BR-20), 54 new unit tests (138 pass) | Done |
 | M3 | Backend: certifications (V11, endpoints 28–34), certificate files PDF/JPG/PNG (`FileStorageService.storeCertificateFile`), expiry status, 14 new unit tests (152 pass) | Done |
 | M4 | Backend: projects and experience (V12, endpoints 35–42), months as `yyyy-MM` stored as the first of the month (`YearMonthConverter`), 14 new unit tests (166 pass) | Done |
-| M5 | Frontend: My Details page with tabs, sidebar link, `CopyButton`, Quick details tab | Next |
-| M6 | Frontend: Certifications tab (file upload, PDF or image preview, Expired / Expires soon) | |
+| M5 | Frontend: My Details page with tabs (`/details/:tab`), sidebar link, `CopyButton`, Quick details tab (add, edit, delete, move up/down, suggested labels, privacy note) | Done |
+| M6 | Frontend: Certifications tab (file upload, PDF or image preview, Expired / Expires soon) | Next |
 | M7 | Frontend: Projects and Experience tabs, "Copy all" | |
 | M8 | Full Docker test, merge `v1.5` into `main`, live check (V10–V12 run on TiDB) | |
 

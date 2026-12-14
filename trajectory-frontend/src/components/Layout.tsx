@@ -10,9 +10,13 @@ import Sidebar from './Sidebar'
 function Layout() {
     const location = useLocation()
     const mainRef = useRef<HTMLElement>(null)
-    // Which page we are on. The Settings tabs count as one page, so switching tabs
-    // doesn't jump to the top or replay the whole page's entrance.
-    const pageKey = location.pathname.startsWith('/settings/') ? '/settings' : location.pathname
+    // Which page we are on. The tabs of Settings and My Details count as one page each, so
+    // switching tabs doesn't jump to the top or replay the whole page's entrance.
+    const pageKey = location.pathname.startsWith('/settings/')
+        ? '/settings'
+        : location.pathname.startsWith('/details/')
+          ? '/details'
+          : location.pathname
 
     // Every new page starts at the top. React Router keeps the old scroll position otherwise,
     // so a long page scrolled halfway down would open the next page halfway down too.

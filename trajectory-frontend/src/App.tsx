@@ -11,6 +11,7 @@ import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Register from './pages/Register'
 import Resumes from './pages/Resumes'
+import MyDetails from './pages/details/MyDetails'
 import Settings from './pages/settings/Settings'
 
 function App() {
@@ -32,6 +33,8 @@ function App() {
                         <Route path="/applications/:id" element={<ApplicationDetails />} />
                         <Route path="/applications/:id/edit" element={<ApplicationForm />} />
                         <Route path="/resumes" element={<Resumes />} />
+                        <Route path="/details" element={<Navigate to="/details/quick" replace />} />
+                        <Route path="/details/:tab" element={<MyDetails />} />
                         <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
                         <Route path="/settings/:tab" element={<Settings />} />
                         {/* v1.2: Profile and Security became tabs of Settings; old links still work */}

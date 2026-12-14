@@ -34,6 +34,11 @@ const LINKS: NavItem[] = [
         icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h7M9 17h5',
         count: (live) => live.resumeCount,
     },
+    {
+        to: '/details',
+        label: 'My Details',
+        icon: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9.5 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 16c.6-1.6 1.8-2.5 3-2.5s2.4.9 3 2.5M15 9h2.5M15 13h2.5',
+    },
 ]
 
 // The "Pipeline" shortcuts: each opens the Applications list filtered to that status.
