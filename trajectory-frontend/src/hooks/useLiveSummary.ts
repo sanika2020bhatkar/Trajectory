@@ -10,6 +10,7 @@ export type LiveSummary = {
     resumeCount: number | null
     error: string | null
     countOf: (status: ApplicationStatus) => number
+    reload: () => void // load the numbers again, e.g. after a follow-up is done
 }
 
 // The numbers shown around the app (sidebar counts, dashboard, Applications header and chips).
@@ -19,6 +20,7 @@ export function useLiveSummaryLoader(pathname: string): LiveSummary {
     const [summary, setSummary] = useState<DashboardSummary | null>(null)
     const [resumeCount, setResumeCount] = useState<number | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const [version, setVersion] = useState(0)
 
     useEffect(() => {
         let ignore = false
@@ -41,12 +43,14 @@ export function useLiveSummaryLoader(pathname: string): LiveSummary {
         return () => {
             ignore = true
         }
-    }, [pathname])
+    }, [pathname, version])
 
     const countOf = (status: ApplicationStatus) =>
         summary?.statusDistribution.find((entry) => entry.status === status)?.count ?? 0
 
-    return { summary, resumeCount, error, countOf }
+    const reload = () => setVersion((current) => current + 1)
+
+    return { summary, resumeCount, error, countOf, reload }
 }
 
 // For pages inside Layout: read the numbers Layout loaded (React Router's "outlet context").

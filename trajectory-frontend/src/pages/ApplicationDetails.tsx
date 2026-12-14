@@ -2,17 +2,27 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import gsap from 'gsap'
-import { deleteApplication, getApplication, getHistory } from '../api/applications'
+import { deleteApplication, getApplication, getHistory, setFollowUp } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import Breadcrumb from '../components/Breadcrumb'
 import ChangeStatusDialog from '../components/ChangeStatusDialog'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
+import { inputClass } from '../components/Field'
 import HistoryTimeline from '../components/HistoryTimeline'
+import NoResponseBadge from '../components/NoResponseBadge'
 import PdfPreview from '../components/PdfPreview'
 import { prefersReducedMotion } from '../motion/usePageEnter'
 import type { ApplicationDetail, ApplicationStatus, ErrorResponse, HistoryEntry } from '../types/api'
-import { EMPLOYMENT_TYPE_LABELS, jobSourceText, STATUS_LABELS, WORK_MODE_LABELS } from '../utils/labels'
+import {
+    addDaysIso,
+    daysFromToday,
+    EMPLOYMENT_TYPE_LABELS,
+    followUpText,
+    jobSourceText,
+    STATUS_LABELS,
+    WORK_MODE_LABELS,
+} from '../utils/labels'
 import { STATUS_STYLE } from '../utils/statusStyle'
 
 // The main path of the progress bar (SRS 9.1). Not selected and Withdrawn are exits from it.
@@ -145,6 +155,12 @@ function ApplicationDetails() {
                             {application.jobTitle}
                         </h1>
                         <span className="text-[0.9375rem] text-muted">{subtitle}</span>
+                        {application.noResponse && (
+                            <span className="flex flex-wrap items-center gap-2 pt-1 text-[0.8125rem] text-muted">
+                                <NoResponseBadge />
+                                No reply 3 weeks after applying. A good time to follow up.
+                            </span>
+                        )}
                     </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -222,34 +238,37 @@ function ApplicationDetails() {
                     </section>
                 </div>
 
-                {/* Right: the resume that was sent, with a preview */}
-                <section className={`${card} flex min-w-0 flex-col gap-3.5 p-[1.125rem]`}>
-                    <h2 className="text-base font-semibold">Resume sent</h2>
-                    {application.resume ? (
-                        <PdfPreview
-                            resumeId={application.resume.resumeId}
-                            versionId={application.resume.versionId}
-                            filename={application.resume.originalFilename}
-                            title={`${application.resume.resumeName} · v${application.resume.versionNumber}`}
-                        />
-                    ) : application.status === 'SAVED' ? (
-                        <p className="text-sm text-muted">
-                            No resume yet. You'll choose the one you send when you move this to Applied.
-                        </p>
-                    ) : (
-                        <div className="flex flex-col items-start gap-3">
-                            <p className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
-                                The resume version used for this application was deleted.
+                {/* Right: the follow-up, then the resume that was sent, with a preview */}
+                <div className="flex min-w-0 flex-col gap-[1.125rem]">
+                    <FollowUpCard application={application} closed={isFinished} onSaved={setLoaded} />
+                    <section className={`${card} flex min-w-0 flex-col gap-3.5 p-[1.125rem]`}>
+                        <h2 className="text-base font-semibold">Resume sent</h2>
+                        {application.resume ? (
+                            <PdfPreview
+                                resumeId={application.resume.resumeId}
+                                versionId={application.resume.versionId}
+                                filename={application.resume.originalFilename}
+                                title={`${application.resume.resumeName} · v${application.resume.versionNumber}`}
+                            />
+                        ) : application.status === 'SAVED' ? (
+                            <p className="text-sm text-muted">
+                                No resume yet. You'll choose the one you send when you move this to Applied.
                             </p>
-                            <Link
-                                to={`/applications/${application.id}/edit`}
-                                className="text-sm font-semibold text-accent-text hover:underline"
-                            >
-                                Choose the one you sent →
-                            </Link>
-                        </div>
-                    )}
-                </section>
+                        ) : (
+                            <div className="flex flex-col items-start gap-3">
+                                <p className="rounded-[0.625rem] bg-accent-soft px-4 py-3 text-sm font-medium text-accent-text">
+                                    The resume version used for this application was deleted.
+                                </p>
+                                <Link
+                                    to={`/applications/${application.id}/edit`}
+                                    className="text-sm font-semibold text-accent-text hover:underline"
+                                >
+                                    Choose the one you sent →
+                                </Link>
+                            </div>
+                        )}
+                    </section>
+                </div>
             </div>
 
             <ChangeStatusDialog
@@ -336,6 +355,135 @@ function Progress({ status, history }: { status: ApplicationStatus; history: His
                     Ended as{' '}
                     <span className={`rounded-full px-2 py-0.5 font-semibold ${style.soft} ${style.ink}`}>{STATUS_LABELS[status]}</span>{' '}
                     after <strong className="font-semibold text-ink">{STATUS_LABELS[reached]}</strong>.
+                </p>
+            )}
+        </section>
+    )
+}
+
+// The follow-up date (FR-APP-14): set it with a quick choice or a date, change it, or mark it done.
+function FollowUpCard({
+    application,
+    closed,
+    onSaved,
+}: {
+    application: ApplicationDetail
+    closed: boolean
+    onSaved: (updated: ApplicationDetail) => void
+}) {
+    const [picking, setPicking] = useState(false)
+    const [picked, setPicked] = useState('')
+    const [saving, setSaving] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const date = application.followUpDate
+
+    const save = async (followUpDate: string | null) => {
+        setSaving(true)
+        setError(null)
+        try {
+            onSaved(await setFollowUp(application.id, followUpDate))
+            setPicking(false)
+        } catch (err) {
+            setError(toErrorResponse(err).message)
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const small = 'inline-flex h-9 items-center rounded-[0.625rem] px-3 text-[0.8125rem] font-semibold disabled:opacity-60'
+    const outline = `${small} border border-line-strong bg-surface hover:bg-surface-2`
+    const due = date !== null && !closed && daysFromToday(date) <= 0
+
+    return (
+        <section aria-labelledby="follow-up-title" className={`${card} flex flex-col gap-3 p-[1.125rem] ${due ? 'border-accent-line' : ''}`}>
+            <h2 id="follow-up-title" className="text-base font-semibold">
+                Follow-up
+            </h2>
+
+            {date ? (
+                <p className="text-sm text-ink-soft">
+                    Check back on <strong className="font-semibold text-ink">{formatLongDate(date)}</strong>
+                    {!closed && (
+                        <>
+                            {' · '}
+                            <span className={due ? 'font-semibold text-accent-text' : ''}>{followUpText(date)}</span>
+                        </>
+                    )}
+                </p>
+            ) : (
+                <p className="text-sm text-muted">
+                    {closed ? 'No follow-up set.' : "No follow-up set. Pick a day to check back if there's no reply."}
+                </p>
+            )}
+            {closed && date && (
+                <p className="text-[0.8125rem] text-muted">This application is closed, so it won't remind you.</p>
+            )}
+
+            {picking ? (
+                <form
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(event) => {
+                        event.preventDefault()
+                        if (picked) save(picked)
+                    }}
+                >
+                    <label className="flex flex-col gap-1.5 text-[0.8125rem] font-semibold">
+                        Follow-up date
+                        <input
+                            type="date"
+                            required
+                            value={picked}
+                            onChange={(event) => setPicked(event.target.value)}
+                            className={inputClass}
+                        />
+                    </label>
+                    <button type="submit" disabled={saving || !picked} className={`${small} h-11 bg-button text-on-button`}>
+                        {saving ? 'Saving…' : 'Save'}
+                    </button>
+                    <button type="button" onClick={() => setPicking(false)} className={`${outline} h-11`}>
+                        Cancel
+                    </button>
+                </form>
+            ) : (
+                <div className="flex flex-wrap gap-2">
+                    {!date && !closed && (
+                        <>
+                            <button type="button" disabled={saving} onClick={() => save(addDaysIso(7))} className={outline}>
+                                In a week
+                            </button>
+                            <button type="button" disabled={saving} onClick={() => save(addDaysIso(14))} className={outline}>
+                                In 2 weeks
+                            </button>
+                        </>
+                    )}
+                    {!closed && (
+                        <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => {
+                                setPicked(date ?? addDaysIso(7))
+                                setPicking(true)
+                            }}
+                            className={outline}
+                        >
+                            {date ? 'Change date' : 'Pick a date'}
+                        </button>
+                    )}
+                    {date && (
+                        <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => save(null)}
+                            className={closed ? outline : `${small} bg-button text-on-button`}
+                        >
+                            {closed ? 'Remove' : 'Done'}
+                        </button>
+                    )}
+                </div>
+            )}
+            {error && (
+                <p role="alert" className="text-[0.8125rem] font-medium text-accent-text">
+                    {error}
                 </p>
             )}
         </section>

@@ -177,3 +177,28 @@ export function formatDateDmy(isoDate: string): string {
     const [year, month, day] = isoDate.split('-')
     return `${day}/${month}/${year}`
 }
+
+// Today plus some days, as "2026-12-21" (for "Remind in a week").
+export function addDaysIso(days: number): string {
+    const date = new Date()
+    date.setDate(date.getDate() + days)
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${date.getFullYear()}-${month}-${day}`
+}
+
+// How many days from today to a date: 0 today, -3 three days ago, 5 in five days.
+export function daysFromToday(isoDate: string): number {
+    const [year, month, day] = isoDate.split('-').map(Number)
+    const [ty, tm, td] = todayIso().split('-').map(Number)
+    return Math.round((Date.UTC(year, month - 1, day) - Date.UTC(ty, tm - 1, td)) / 86400000)
+}
+
+// A follow-up date in words: "3 days overdue", "Due today", "Tomorrow", "In 5 days".
+export function followUpText(isoDate: string): string {
+    const days = daysFromToday(isoDate)
+    if (days < 0) return `${plural(-days, 'day')} overdue`
+    if (days === 0) return 'Due today'
+    if (days === 1) return 'Tomorrow'
+    return `In ${plural(days, 'day')}`
+}

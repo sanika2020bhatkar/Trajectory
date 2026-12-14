@@ -5,6 +5,7 @@ import gsap from 'gsap'
 import { listApplications } from '../api/applications'
 import { useAuth } from '../auth/AuthContext'
 import EmptyState from '../components/EmptyState'
+import FollowUpsDue from '../components/FollowUpsDue'
 import { useLiveSummary } from '../hooks/useLiveSummary'
 import { prefersReducedMotion } from '../motion/usePageEnter'
 import type { ApplicationStatus, ApplicationSummary } from '../types/api'
@@ -51,7 +52,7 @@ function companyLine(application: ApplicationSummary): string {
 function Dashboard() {
     const { user } = useAuth()
     const firstName = user?.fullName.split(' ')[0] ?? ''
-    const { summary, error, countOf } = useLiveSummary()
+    const { summary, error, countOf, reload } = useLiveSummary()
     const [pipeline, setPipeline] = useState<Partial<Record<ApplicationStatus, ApplicationSummary[]>>>({})
     const [weeks, setWeeks] = useState<number[] | null>(null)
 
@@ -149,6 +150,9 @@ function Dashboard() {
     return (
         <div className="flex flex-col gap-7">
             {header}
+
+            {/* Reminders: only shown when something is due (FR-DSH-07) */}
+            <FollowUpsDue items={summary.followUpsDue} total={counts.followUpsDue} onChanged={reload} />
 
             {/* The four numbers */}
             <section aria-label="Totals" className="grid grid-cols-2 gap-3.5 md:grid-cols-4">

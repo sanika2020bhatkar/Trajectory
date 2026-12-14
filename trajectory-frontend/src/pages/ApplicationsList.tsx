@@ -4,6 +4,7 @@ import { listApplications } from '../api/applications'
 import { toErrorResponse } from '../api/client'
 import EmptyState from '../components/EmptyState'
 import Pagination from '../components/Pagination'
+import NoResponseBadge from '../components/NoResponseBadge'
 import StatusBadge from '../components/StatusBadge'
 import { useLiveSummary } from '../hooks/useLiveSummary'
 import type { ApplicationStatus, ApplicationSummary, PageResponse } from '../types/api'
@@ -314,7 +315,10 @@ function Row({ application }: { application: ApplicationSummary }) {
                 </div>
             </td>
             <td className="px-2.5 py-3">
-                <StatusBadge status={application.status} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={application.status} />
+                    {application.noResponse && <NoResponseBadge />}
+                </div>
             </td>
             <td className="px-2.5 py-3 whitespace-nowrap text-ink-soft">
                 {application.applicationDate ? formatDayMonth(application.applicationDate) : '—'}

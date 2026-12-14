@@ -77,6 +77,8 @@ export type ApplicationSummary = {
     jobSource: JobSource | null
     status: ApplicationStatus
     applicationDate: string | null
+    followUpDate: string | null // the day to check back (FR-APP-14)
+    noResponse: boolean // still Applied 21+ days after applying (BR-23)
     updatedAt: string
 }
 
@@ -102,6 +104,8 @@ export type ApplicationDetail = {
     jobSourceOther: string | null // the typed text when jobSource is OTHER (BR-15)
     employmentType: EmploymentType | null
     applicationDate: string | null
+    followUpDate: string | null // the day to check back (FR-APP-14)
+    noResponse: boolean // still Applied 21+ days after applying (BR-23)
     status: ApplicationStatus
     allowedNextStatuses: ApplicationStatus[]
     notes: string | null
@@ -134,6 +138,7 @@ export type ApplicationRequest = {
     status?: ApplicationStatus
     notes: string | null
     resumeVersionId: number | null // required unless the status is Saved (BR-12)
+    followUpDate: string | null // optional (FR-APP-14)
 }
 
 export type HistoryEntry = {
@@ -158,9 +163,11 @@ export type DashboardSummary = {
         interviews: number
         offers: number
         closed: number
+        followUpsDue: number // how many are due in all (BR-22)
     }
     statusDistribution: { status: ApplicationStatus; count: number }[]
     recentApplications: ApplicationSummary[]
+    followUpsDue: ApplicationSummary[] // up to 10, oldest date first (FR-DSH-07)
 }
 
 export type UpdateProfileRequest = {

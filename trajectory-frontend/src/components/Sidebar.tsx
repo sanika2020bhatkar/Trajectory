@@ -13,6 +13,8 @@ type NavItem = {
     label: string
     icon: string // SVG drawing commands for the small line icon
     count?: (live: LiveSummary) => number | null
+    // An orange pill that asks for attention, shown when above 0 (v1.6: follow-ups due).
+    alert?: (live: LiveSummary) => { count: number; label: string } | null
 }
 
 // The pages in the main navigation.
@@ -20,6 +22,10 @@ const LINKS: NavItem[] = [
     {
         to: '/dashboard',
         label: 'Dashboard',
+        alert: (live) => {
+            const due = live.summary?.counts.followUpsDue ?? 0
+            return due > 0 ? { count: due, label: `${due} follow-up${due === 1 ? '' : 's'} due` } : null
+        },
         icon: 'M4.5 3h4A1.5 1.5 0 0 1 10 4.5v6A1.5 1.5 0 0 1 8.5 12h-4A1.5 1.5 0 0 1 3 10.5v-6A1.5 1.5 0 0 1 4.5 3zM15.5 3h4A1.5 1.5 0 0 1 21 4.5v2A1.5 1.5 0 0 1 19.5 8h-4A1.5 1.5 0 0 1 14 6.5v-2A1.5 1.5 0 0 1 15.5 3zM15.5 12h4a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-6a1.5 1.5 0 0 1 1.5-1.5zM4.5 16h4A1.5 1.5 0 0 1 10 17.5v2A1.5 1.5 0 0 1 8.5 21h-4A1.5 1.5 0 0 1 3 19.5v-2A1.5 1.5 0 0 1 4.5 16z',
     },
     {
@@ -67,6 +73,7 @@ export function SidebarContent({ live, shortcut = false }: SidebarContentProps) 
             <nav aria-label="Main" className="flex flex-col gap-1">
                 {LINKS.map((link) => {
                     const count = link.count?.(live) ?? null
+                    const alert = link.alert?.(live) ?? null
                     return (
                         <NavLink
                             key={link.to}
@@ -85,6 +92,15 @@ export function SidebarContent({ live, shortcut = false }: SidebarContentProps) 
                             </svg>
                             {link.label}
                             {count !== null && <span className="ml-auto text-[0.75rem] font-normal text-muted">{count}</span>}
+                            {alert && (
+                                <span
+                                    title={alert.label}
+                                    className="ml-auto rounded-full bg-accent px-2 py-px text-[0.6875rem] font-semibold text-on-button"
+                                >
+                                    {alert.count}
+                                    <span className="sr-only"> {alert.label}</span>
+                                </span>
+                            )}
                         </NavLink>
                     )
                 })}

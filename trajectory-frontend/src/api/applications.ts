@@ -61,6 +61,12 @@ export async function changeStatus(id: string, request: ChangeStatusRequest): Pr
     return response.data
 }
 
+// Set, move or clear (null) the follow-up date (api-design.md 7.9).
+export async function setFollowUp(id: string | number, followUpDate: string | null): Promise<ApplicationDetail> {
+    const response = await api.patch<ApplicationDetail>(`/applications/${id}/follow-up`, { followUpDate })
+    return response.data
+}
+
 export async function getHistory(id: string): Promise<HistoryEntry[]> {
     const response = await api.get<HistoryEntry[]>(`/applications/${id}/history`)
     return response.data

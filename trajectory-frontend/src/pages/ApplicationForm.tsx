@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
+import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { createApplication, getApplication, listLocations, updateApplication } from '../api/applications'
 import { toErrorResponse } from '../api/client'
@@ -29,6 +30,9 @@ import {
     JOB_SOURCE_LABELS,
     STATUS_LABELS,
     STATUSES,
+    addDaysIso,
+    daysFromToday,
+    followUpText,
     todayIso,
     WORK_MODE_LABELS,
 } from '../utils/labels'
@@ -45,6 +49,7 @@ type FormValues = {
     employmentType: EmploymentType | ''
     status: ApplicationStatus
     applicationDate: string
+    followUpDate: string
     jobDescription: string
     notes: string
     resumeVersionId: number | null
@@ -61,6 +66,7 @@ const EMPTY_FORM: FormValues = {
     employmentType: '',
     status: 'APPLIED',
     applicationDate: todayIso(),
+    followUpDate: '',
     jobDescription: '',
     notes: '',
     resumeVersionId: null,
@@ -78,6 +84,7 @@ function toFormValues(application: ApplicationDetail): FormValues {
         employmentType: application.employmentType ?? '',
         status: application.status,
         applicationDate: application.applicationDate ?? '',
+        followUpDate: application.followUpDate ?? '',
         jobDescription: application.jobDescription ?? '',
         notes: application.notes ?? '',
         resumeVersionId: application.resume?.versionId ?? null,
@@ -98,6 +105,7 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
         jobSourceOther: values.jobSource === 'OTHER' ? text(values.jobSourceOther) : null,
         employmentType: values.employmentType || null,
         applicationDate: values.applicationDate || null,
+        followUpDate: values.followUpDate || null,
         notes: text(values.notes),
         jobDescription: text(values.jobDescription),
         resumeVersionId: values.resumeVersionId,
@@ -106,6 +114,49 @@ function toRequest(values: FormValues, includeStatus: boolean): ApplicationReque
 }
 
 const card = 'rounded-panel border border-line bg-surface'
+
+// The follow-up date (FR-APP-14), with quick picks. Optional; the dashboard reminds on the day.
+function FollowUpField({
+    value,
+    register,
+    onQuickPick,
+}: {
+    value: string
+    register: UseFormRegisterReturn<'followUpDate'>
+    onQuickPick: (date: string) => void
+}) {
+    const chip =
+        'inline-flex h-9 items-center rounded-full border border-line-strong bg-surface px-3.5 text-[0.8125rem] font-medium text-ink-soft hover:text-ink'
+    return (
+        <div className="flex flex-col gap-1.5">
+            <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field label="Follow-up date">
+                    <input type="date" className={inputClass} aria-describedby="follow-up-hint" {...register} />
+                </Field>
+                <div className="flex flex-wrap items-end gap-2">
+                    <button type="button" onClick={() => onQuickPick(addDaysIso(7))} className={chip}>
+                        In a week
+                    </button>
+                    <button type="button" onClick={() => onQuickPick(addDaysIso(14))} className={chip}>
+                        In 2 weeks
+                    </button>
+                    {value && (
+                        <button type="button" onClick={() => onQuickPick('')} className={chip}>
+                            Clear
+                        </button>
+                    )}
+                </div>
+            </div>
+            <span id="follow-up-hint" className="text-[0.8125rem] text-muted">
+                {!value
+                    ? "Optional. When to check back if there's no reply; the dashboard will remind you."
+                    : daysFromToday(value) <= 0
+                      ? `${followUpText(value)}: it will show on your dashboard right away.`
+                      : `${followUpText(value)}. The dashboard will remind you on that day.`}
+            </span>
+        </div>
+    )
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -178,6 +229,7 @@ function ApplicationForm() {
     const chosenVersionId = useWatch({ control, name: 'resumeVersionId' })
     const chosenStatus = useWatch({ control, name: 'status' })
     const chosenSource = useWatch({ control, name: 'jobSource' })
+    const followUpDate = useWatch({ control, name: 'followUpDate' })
 
     // Editing: load the application and fill the form with it.
     useEffect(() => {
@@ -489,6 +541,11 @@ function ApplicationForm() {
                                 />
                             </Field>
                         </div>
+                        <FollowUpField
+                            value={followUpDate}
+                            register={register('followUpDate')}
+                            onQuickPick={(date) => setValue('followUpDate', date, { shouldDirty: true })}
+                        />
                         <Field label="Notes" error={errors.notes?.message}>
                             <textarea
                                 rows={3}
