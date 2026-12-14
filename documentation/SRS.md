@@ -29,7 +29,7 @@ Trajectory records what happens during recruitment. It does not control the proc
 | Terminal status | A final outcome: Hired, Not Selected or Withdrawn |
 | Activity history | The automatic, timestamped log of an application's status changes |
 | JWT | JSON Web Token, a signed token used to authenticate API requests |
-| My Details | The user's own toolkit for filling job application forms: quick details, certifications, projects and experience, each with copy buttons (v1.5) |
+| My Details | The user's own toolkit for filling job application forms: quick details, certifications, projects, experience and education, each with copy buttons (v1.5) |
 | Quick detail | One label and value the user often types into forms, e.g. "LinkedIn" and the profile link |
 
 ---
@@ -88,7 +88,7 @@ Trajectory gives them one place for every application, its current status and it
 - Released on 13 Dec 2026 and removed the same day in v1.4.1: a free, rule-based reader of job links and pasted job descriptions. It left the job title and company blank on too many real pages and pasted posts, so it was taken out. The code stays in the Git history (v1.4 branch) for a future attempt.
 
 **v1.5: My Details**
-- A personal toolkit for application forms, on its own page with four tabs: quick details as label + value (name, address, phone, links, skills), certifications (name, provider, credential ID, credential link, issue and expiry dates, a PDF, JPG or PNG file), projects and experience, each with copy buttons (section 6.7)
+- A personal toolkit for application forms, on its own page with five tabs: quick details as label + value (name, address, phone, links, skills), certifications (name, provider, credential ID, credential link, issue and expiry dates, a PDF, JPG or PNG file), projects, experience and education (with exact start and end dates), each with copy buttons (section 6.7)
 - Government ID numbers (Aadhaar, PAN, passport, voter ID, driving licence) and passwords are refused (BR-20)
 
 **v1.6: Contacts and follow-ups**
@@ -234,15 +234,16 @@ Priorities in this section apply to v1.5. My Details keeps what the user types a
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-DET-01 | The system shall provide a My Details page, reached from the main navigation, with four tabs: Quick details, Certifications, Projects and Experience. Each tab has its own address so Back and bookmarks work. | M |
+| FR-DET-01 | The system shall provide a My Details page, reached from the main navigation, with five tabs: Quick details, Certifications, Projects, Experience and Education. Each tab has its own address so Back and bookmarks work. | M |
 | FR-DET-02 | The system shall let a user add, edit and delete quick details (a label and a value), and move each one up or down to set their order. When there are none, the page suggests common labels (Full name, Email, Phone, LinkedIn, GitHub, Portfolio, Address, Skills). | M |
 | FR-DET-03 | The system shall let a user add, edit and delete certifications: name, provider, credential ID, credential link, issue date and expiry date ("No expiry" when empty), newest first. | M |
 | FR-DET-04 | The system shall let a user attach one file to a certification (PDF, JPG or PNG, at most 2 MB), replace or remove it, and preview, open or download it. | M |
 | FR-DET-05 | Each certification shall show "Expired" after its expiry date, and "Expires soon" in the 60 days before it. | S |
 | FR-DET-06 | The system shall let a user add, edit and delete projects: name, description, technologies, project link, source code link, and start and end month (both optional). | M |
 | FR-DET-07 | The system shall let a user add, edit and delete experience entries: job title, company, location, employment type, start month, end month (empty means "I currently work here") and description. Current roles come first, then the newest. | M |
-| FR-DET-08 | Every value shall have a copy button, and every certification, project and experience entry a "Copy all" button that copies it as plain text. The page confirms each copy. | M |
+| FR-DET-08 | Every value shall have a copy button, and every certification, project, experience and education entry a "Copy all" button that copies it as plain text. The page confirms each copy. | M |
 | FR-DET-09 | The page shall explain that government ID numbers and passwords must not be saved, and the system shall refuse them (BR-20). | M |
+| FR-DET-10 | The system shall let a user add, edit and delete education entries: institution, degree, field of study, location, grade, start date and end date (full dates). An end date in the future shows as "Expected" (expected graduation). The latest end date comes first, and dates can be copied as DD/MM/YYYY. | M |
 
 #### 6.7.1 Field rules
 
@@ -267,6 +268,12 @@ Priorities in this section apply to v1.5. My Details keeps what the user types a
 | | Start month | Required, not in the future |
 | | End month | Optional (empty = current role); not in the future, not before the start |
 | | Description | Optional, up to 5,000 characters |
+| Education | Institution, Degree | Required, 1–150 characters each (e.g. "MIT World Peace University", "B.Tech" or "HSC (12th)") |
+| | Field of study | Optional, up to 150 characters (e.g. "Computer Engineering") |
+| | Location | Optional, up to 150 characters (with the same suggestions as applications) |
+| | Grade | Optional, up to 50 characters, free text (e.g. "8.7 CGPA" or "89%") |
+| | Start date | Required, a full date, not in the future |
+| | End date | Required, a full date, not before the start date; may be in the future (expected end) |
 
 Months are stored as the first day of the month (BR-21).
 
@@ -321,7 +328,7 @@ Months are stored as the first day of the month (BR-21).
 | BR-13 | Version numbers are assigned automatically (v1, v2, …) and never reused or renumbered, even after a version is deleted. |
 | BR-14 | Deleting a version or resume never deletes applications. Applications that used it show "Resume deleted", and must get a new version the next time they are edited. |
 | BR-15 | The "Other" job source text is optional and kept only when the job source is Other. Choosing any other source, or none, clears it. |
-| BR-16 | A user can have at most 50 quick details, 50 certifications, 50 projects and 50 experience entries. |
+| BR-16 | A user can have at most 50 quick details, 50 certifications, 50 projects, 50 experience entries and 50 education entries. |
 | BR-17 | A certification file must be a PDF, JPG or PNG of at most 2 MB, checked from the file's content. A certification has at most one file; uploading another replaces it, and deleting the certification deletes its file. |
 | BR-18 | A certification is "Expired" when today is after its expiry date, and "Expires soon" when the expiry date is today or within the next 60 days. "Today" uses the app's time zone (BR-04). |
 | BR-19 | Quick details keep the order the user sets. A new one goes to the end. |
@@ -471,14 +478,15 @@ v1.0 is complete when all of the following are true:
 
 ### 11.3 Acceptance criteria (v1.5)
 
-1. My Details is in the main navigation and has Quick details, Certifications, Projects and Experience tabs.
+1. My Details is in the main navigation and has Quick details, Certifications, Projects, Experience and Education tabs.
 2. A user can add, edit, delete and reorder quick details, and copy any value with one click.
 3. A user can add certifications with a PDF, JPG or PNG up to 2 MB, preview and download the file, and sees "Expired" or "Expires soon" when it applies.
 4. A user can add projects and experience entries; current roles come first, and "Copy all" copies an entry as plain text.
-5. An Aadhaar number, a PAN, or a label such as "Password" is refused with a clear message (BR-20).
-6. A user cannot see, change or download another user's details or files (404).
-7. Every tab works at 360 px.
-8. All of this works locally, in Docker and in the deployed app.
+5. A user can add education entries with exact start and end dates; a future end date shows as "Expected", and dates copy as DD/MM/YYYY.
+6. An Aadhaar number, a PAN, or a label such as "Password" is refused with a clear message (BR-20).
+7. A user cannot see, change or download another user's details or files (404).
+8. Every tab works at 360 px.
+9. All of this works locally, in Docker and in the deployed app.
 
 ---
 
@@ -526,3 +534,4 @@ v1.0 is complete when all of the following are true:
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: location suggestions (FR-APP-12), more job sources and "Other" text (FR-APP-13, BR-15), acceptance criteria 11.2; roadmap: v1.4 Auto-fill, v1.5 My Details, v1.6 Contacts |
 | 1.3.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4.1: Auto-fill withdrawn (4.2, FR-AUTO-01 back to Later) |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: section 6.7 (FR-DET-01–09, field rules 6.7.1), NFR-15, BR-16–21, acceptance criteria 11.3; later modules move to 6.8 |
+| 1.4.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education added to My Details (FR-DET-10, field rules, BR-16, acceptance criteria 11.3) |

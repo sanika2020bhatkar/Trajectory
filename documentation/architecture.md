@@ -102,7 +102,7 @@ com.trajectory
 ├── file/            StoredFile and StoredFileData entities, FileStorageService (type check from content:
 │                    PDF, and JPG/PNG for certificates since v1.5; size limit)   (v1.1)
 ├── resume/          ResumeController, ResumeService, Resume and ResumeVersion entities, repositories, DTOs (v1.1)
-├── details/         My Details (v1.5): QuickDetail, Certification, Project and Experience, each with its
+├── details/         My Details (v1.5): QuickDetail, Certification, Project, Experience and Education, each with its
 │                    controller, service, repository, entity and DTOs; SensitiveDataGuard (BR-20: refuses
 │                    government ID numbers and passwords); YearMonthConverter (months stored as DATE)
 └── common/
@@ -214,7 +214,8 @@ src/
 │                           ApplicationForm, ApplicationDetails, Resumes, NotFound,
 │                           settings/ (v1.2: Settings page with ProfileTab, SecurityTab, AppearanceTab),
 │                           details/ (v1.5: My Details page with QuickDetailsTab, CertificationsTab,
-│                           ProjectsTab, ExperienceTab)
+│                           ProjectsTab, ExperienceTab, EducationTab; SectionTab is the list, add, edit
+│                           and delete they share; MonthField picks a month and a year)
 ├── components/             Shared UI: Layout (v1.2: sidebar beside the page, scrolls to the top on each page),
 │                           Sidebar (v1.2: logo, search with Ctrl K, links with counts, Pipeline shortcuts,
 │                           account menu at the bottom; hidden on phones),
@@ -249,6 +250,7 @@ src/
 | `/details/certifications` | My Details: certifications | Logged in |
 | `/details/projects` | My Details: projects | Logged in |
 | `/details/experience` | My Details: experience | Logged in |
+| `/details/education` | My Details: education | Logged in |
 | `*` | Not found | Public |
 
 `ProtectedRoute` redirects to `/login` when there's no token.
@@ -388,3 +390,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.3.4 | 12 Dec 2026 | Sanika Bhatkar | v1.2 D8: `Breadcrumb` component added (details and form pages); `PageHeader` removed |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: `utils/locations` |
 | 1.5 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `details` package, `SensitiveDataGuard`, certificate images in `file`, `/details/*` routes, `CopyButton`, `FilePreview`, decisions 11–12 |
+| 1.5.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education (`details` package, `/details/education`), `SectionTab` and `MonthField` |

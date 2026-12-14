@@ -62,6 +62,10 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 40 | POST | `/api/details/experience` | Yes | Add an experience entry | FR-DET-07 |
 | 41 | PUT | `/api/details/experience/{id}` | Yes | Edit an experience entry | FR-DET-07 |
 | 42 | DELETE | `/api/details/experience/{id}` | Yes | Delete an experience entry | FR-DET-07 |
+| 43 | GET | `/api/details/education` | Yes | List education entries | FR-DET-10 |
+| 44 | POST | `/api/details/education` | Yes | Add an education entry | FR-DET-10 |
+| 45 | PUT | `/api/details/education/{id}` | Yes | Edit an education entry | FR-DET-10 |
+| 46 | DELETE | `/api/details/education/{id}` | Yes | Delete an education entry | FR-DET-10 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -848,6 +852,27 @@ Rules: SRS 6.7.1. `expiryDate` before `issueDate`, or `issueDate` in the future,
 
 `current` is `true` when `endMonth` is `null`. `GET /api/details/experience` (`200`: current roles first, then the latest end month, then the latest start month), `POST` (`201`), `PUT /{id}` (`200`), `DELETE /{id}` (`204`). The request has `jobTitle`, `companyName`, `location`, `employmentType`, `startMonth`, `endMonth` and `description`. `employmentType` uses the same values as applications (3.5). Rules: SRS 6.7.1.
 
+### 10.5 Education
+
+`EducationResponse`:
+```json
+{
+  "id": 4,
+  "institution": "MIT World Peace University",
+  "degree": "B.Tech",
+  "fieldOfStudy": "Computer Engineering",
+  "location": "Pune",
+  "grade": "8.7 CGPA",
+  "startDate": "2023-08-01",
+  "endDate": "2027-05-31",
+  "expected": true,
+  "createdAt": "2026-12-14T09:29:00Z",
+  "updatedAt": "2026-12-14T09:29:00Z"
+}
+```
+
+`expected` is `true` when `endDate` is after today (the app's time zone, BR-04): the course is still running and the end date is the expected one. `GET /api/details/education` (`200`: latest end date first, then the latest start date), `POST` (`201`), `PUT /{id}` (`200`), `DELETE /{id}` (`204`). The request has `institution`, `degree`, `fieldOfStudy`, `location`, `grade`, `startDate` and `endDate`; dates are `yyyy-MM-dd`. Rules: SRS 6.7.1. Errors: `startDate` in the future, or `endDate` before `startDate`, is `400 VALIDATION_FAILED`.
+
 ---
 
 ## 11. Security and CORS Configuration
@@ -907,3 +932,4 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 1.2 | 1 Dec 2026 | Sanika Bhatkar | Resume and version endpoints (section 9), `resumeVersionId` on applications and status changes, error codes `RESUME_LIMIT_REACHED`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE` |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `GET /api/applications/locations` (7.8), `jobSourceOther`, new `JobSource` values, decision 10 |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: endpoints 23–42 (section 10), months `yyyy-MM`, `MY_DETAILS_LIMIT_REACHED`, certificate file types, decisions 11–14; later sections renumbered 11–13 |
+| 1.4.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education, endpoints 43–46 (10.5) |

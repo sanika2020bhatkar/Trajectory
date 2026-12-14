@@ -153,6 +153,19 @@ erDiagram
     timestamp created_at
     timestamp updated_at
   }
+  EDUCATIONS {
+    bigint id PK
+    bigint user_id FK
+    varchar institution
+    varchar degree
+    varchar field_of_study
+    varchar location
+    varchar grade
+    date start_date
+    date end_date
+    timestamp created_at
+    timestamp updated_at
+  }
 ```
 
 GitHub renders this Mermaid block as a diagram automatically.
@@ -169,7 +182,7 @@ GitHub renders this Mermaid block as a diagram automatically.
 | `resumes` → `resume_versions` | One-to-many | A resume has 1–10 versions (BR-10). |
 | `resume_versions` → `stored_files` | One-to-one | Each version points to exactly one PDF. |
 | `resume_versions` → `job_applications` | One-to-many (optional) | An application links to zero or one version; one version can be used for many applications. |
-| `users` → `quick_details`, `certifications`, `projects`, `experiences` | One-to-many | My Details (v1.5): 0–50 of each per user (BR-16). |
+| `users` → `quick_details`, `certifications`, `projects`, `experiences`, `educations` | One-to-many | My Details (v1.5): 0–50 of each per user (BR-16). |
 | `certifications` → `stored_files` | One-to-one (optional) | A certification has zero or one file (BR-17). |
 
 ---
@@ -341,6 +354,24 @@ Index: `idx_project_user (user_id)`.
 
 Index: `idx_exp_user (user_id)`.
 
+### 3.13 `educations` (v1.5)
+
+| Column | Type | Null | Default | Constraints | Notes |
+|---|---|---|---|---|---|
+| `id` | BIGINT | No | Auto-increment | PK | |
+| `user_id` | BIGINT | No | | FK → `users.id`, ON DELETE CASCADE | Owner |
+| `institution` | VARCHAR(150) | No | | | e.g. "MIT World Peace University" |
+| `degree` | VARCHAR(150) | No | | | e.g. "B.Tech" or "HSC (12th)" |
+| `field_of_study` | VARCHAR(150) | Yes | | | e.g. "Computer Engineering" |
+| `location` | VARCHAR(150) | Yes | | | |
+| `grade` | VARCHAR(50) | Yes | | | Free text, e.g. "8.7 CGPA" or "89%" |
+| `start_date` | DATE | No | | | A full date, not in the future |
+| `end_date` | DATE | No | | | A full date; may be in the future (expected end) |
+| `created_at` | TIMESTAMP | No | CURRENT_TIMESTAMP | | |
+| `updated_at` | TIMESTAMP | No | CURRENT_TIMESTAMP ON UPDATE | | |
+
+Index: `idx_edu_user (user_id)`.
+
 ---
 
 ## 4. Indexes
@@ -353,7 +384,7 @@ Index: `idx_exp_user (user_id)`.
 | `job_applications` | `idx_app_user_date` | `user_id`, `application_date` | Sort by application date |
 | `application_status_history` | `idx_hist_app_changed` | `application_id`, `changed_at` | Timeline on the details page |
 | `quick_details` | `idx_quick_user_position` | `user_id`, `position` | Quick details in the user's order |
-| `certifications`, `projects`, `experiences` | `idx_cert_user`, `idx_project_user`, `idx_exp_user` | `user_id` | Each My Details tab (at most 50 rows, sorted in memory) |
+| `certifications`, `projects`, `experiences`, `educations` | `idx_cert_user`, `idx_project_user`, `idx_exp_user`, `idx_edu_user` | `user_id` | Each My Details tab (at most 50 rows, sorted in memory) |
 
 Search by company or job title uses `LIKE '%term%'`, which can't use an index. That's acceptable at v1 scale, since every query is already narrowed to one user's rows by `user_id`.
 
@@ -376,10 +407,11 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 | 11 | File bytes in a separate `stored_file_data` table | Listing resumes and versions reads only small rows; the PDF is read only when previewed or downloaded. |
 | 12 | Applications link to a version, not a resume | An application must show exactly what was sent, even after newer versions are uploaded. |
 | 13 | ON DELETE SET NULL for `job_applications.resume_version_id` | Deleting a resume never deletes applications (BR-14). |
-| 14 | My Details uses four small tables, not one table with a "type" column | Each section has different fields and rules; separate tables keep every column meaningful and validated. |
+| 14 | My Details uses five small tables, not one table with a "type" column | Each section has different fields and rules; separate tables keep every column meaningful and validated. |
 | 15 | Month dates stored as DATE on the first of the month | Sorting and comparing work like any date, and no custom type is needed (BR-21). |
 | 16 | Quick details keep an explicit `position` | The user sets the order (BR-19). Moving one up or down swaps two positions. |
 | 17 | ON DELETE SET NULL for `certifications.file_id` | The service deletes the file itself; if a file row ever goes first, the certification stays. |
+| 18 | Education dates are full dates, not months | Application forms often ask for the exact start and end day of a course, and users forget them. |
 
 ---
 
@@ -401,6 +433,7 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V10__create_quick_details_table.sql` | `quick_details` (v1.5) |
 | `V11__create_certifications_table.sql` | `certifications` (v1.5) |
 | `V12__create_projects_and_experiences_tables.sql` | `projects` and `experiences` (v1.5) |
+| `V13__create_educations_table.sql` | `educations` (v1.5) |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
@@ -427,3 +460,4 @@ Each item below will be a new migration.
 | 1.2 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `job_applications.job_source_other` (V7), new `job_source` values |
 | 1.2.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4 and v1.4.1: V8 created `autofill_usage`, V9 dropped it when Auto-fill was withdrawn |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `quick_details`, `certifications`, `projects`, `experiences` (3.9–3.12), migrations V10–V12, decisions 14–17 |
+| 1.3.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: `educations` (3.13), migration V13, decision 18 |
