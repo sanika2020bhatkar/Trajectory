@@ -99,6 +99,7 @@ Trajectory gives them one place for every application, its current status and it
 **Later**
 - Contacts per application: recruiters' names and emails, and a log of emails sent (moved out of v1.6)
 - Email reminders for follow-ups
+- Sound and browser notifications for follow-ups (a sound alone was dropped in v1.6: browsers block it until the user clicks, and it would repeat on every visit)
 - Interview round tracking
 - Forgot password via email
 - Refresh tokens with HttpOnly cookies
@@ -556,3 +557,4 @@ v1.0 is complete when all of the following are true:
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: section 6.7 (FR-DET-01–09, field rules 6.7.1), NFR-15, BR-16–21, acceptance criteria 11.3; later modules move to 6.8 |
 | 1.4.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education added to My Details (FR-DET-10, field rules, BR-16, acceptance criteria 11.3) |
 | 1.5 | 14 Dec 2026 | Sanika Bhatkar | v1.6 Follow-ups: follow-up date (FR-APP-14), follow-ups due on the dashboard (FR-DSH-07), "No response" flag now 21 days at Applied (FR-STS-07), BR-22–23, acceptance criteria 11.4; contacts moved to Later (FR-CON-01) |
+| 1.5.1 | 14 Dec 2026 | Sanika Bhatkar | Later: sound and browser notifications for follow-ups |

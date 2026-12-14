@@ -2,7 +2,7 @@
 
 A job application tracker: users log the jobs they apply for, move each application through a status pipeline (Saved → Applied → In Progress → Interview → Offer Received → Hired, or Not Selected / Withdrawn), and see their progress on a dashboard.
 
-This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. v1.4 Auto-fill was released and then withdrawn in v1.4.1 (also complete and deployed). v1.5 My Details is complete and deployed. Next: v1.6 Contacts and follow-ups.
+This is Sanika's portfolio project for her resume, built while following the SDLC phases from Coursera's "Introduction to Software Development". v1.0 to v1.3 are complete and deployed. v1.4 Auto-fill was released and then withdrawn in v1.4.1 (also complete and deployed). v1.5 My Details and v1.6 Follow-ups are complete and deployed. No release is planned next; ideas wait in the Later list (SRS 4.2).
 
 ## How to work with Sanika
 
@@ -57,7 +57,7 @@ docker-compose.yml      MySQL + backend + frontend
 
 ## Key rules from the design
 
-- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V13 have run locally, in Docker and on TiDB; V9 dropped the V8 table when Auto-fill was removed; V10–V13 are v1.5 My Details).
+- Schema changes only through Flyway migrations in `trajectory-project/src/main/resources/db/migration/`. `spring.jpa.hibernate.ddl-auto=validate`. Never edit a migration that has already run (V1–V14 have run locally, in Docker and on TiDB; V9 dropped the V8 table when Auto-fill was removed; V10–V13 are v1.5 My Details; V14 is v1.6 Follow-ups).
 - Layered architecture: controller → service → repository. Feature-based packages under `com.trajectory` (`auth`, `user`, `application`, `history`, `dashboard`, `common`; v1.1 adds `file` and `resume`; v1.5 adds `details`).
 - Controllers return DTOs, never entities.
 - Every query filters by the logged-in user's ID. Another user's resource returns 404, not 403.
@@ -79,11 +79,26 @@ docker-compose.yml      MySQL + backend + frontend
 - v1.4 steps A1–A4: built and deployed (Auto-fill), then withdrawn.
 - v1.4.1 steps X1–X2: done (Auto-fill removed, V9 drops its table).
 - v1.5 steps M1–M10: done (My Details with five tabs, V10–V13).
+- v1.6 steps 1–3: done (follow-up dates, Follow-ups due on the dashboard, "No response" flag, V14).
 - Deployment: done. Render runs the backend and the static site; TiDB Cloud stores the data. Pushing to `main` redeploys both automatically.
 
 ## Current status
 
-### v1.5 My Details (complete, merged into `main` on 14 Dec 2026)
+### v1.6 Follow-ups (complete, merged into `main` on 14 Dec 2026)
+
+A follow-up date on each application, in-app reminders on the dashboard, and a "No response" flag. The design is in the docs (SRS FR-APP-14, FR-STS-07, FR-DSH-07, BR-22–23, 11.4; database-design `follow_up_date`, V14, decisions 19–20; api-design 7.9, endpoint 47, `followUpsDue` in 8.1, decisions 15–16; architecture `NoResponseRule`, `FollowUpsDue`, `NoResponseBadge`, decision 13).
+
+| Step | Build | Status |
+|---|---|---|
+| 1 | v1.6 design in the four docs; backend: V14 `job_applications.follow_up_date`, `PATCH /api/applications/{id}/follow-up`, `followUpDate` and `noResponse` on applications, `followUpsDue` in the dashboard summary, 16 new unit tests (190 pass) | Done |
+| 2 | Frontend: Follow-up date with "In a week" / "In 2 weeks" on the form, Follow-up card on the details page, "Follow-ups due" box on the dashboard (Done, Remind in a week), orange count next to Dashboard in the sidebar, "No response" badge in the list and on the details page | Done |
+| 3 | Full Docker test (fresh database, all 14 migrations, end to end through Nginx), merge `v1.6` into `main`, live check (V14 ran on TiDB) | Done (live check passed) |
+
+v1.6 decisions (Sanika, 14 Dec 2026): kept small so the project could be posted on LinkedIn the same day. Contacts per application, interview rounds, forgot password by email, CSV export and the monthly chart moved to Later. A follow-up is due when its date is today or earlier and the application isn't closed; closed applications keep the date but never remind. Setting or clearing it adds no history entry. "No response" means still at Applied 21 or more days after the application date; it is calculated on every read, never stored (no scheduled job). The dashboard lists at most 10 due follow-ups, oldest first. Reminders are in the app only: no email, no sound (a "ding" was considered and dropped because browsers block sound until the user clicks, and it would repeat on every visit; sound and browser notifications are in Later).
+
+### Earlier releases
+
+#### v1.5 My Details (complete, merged into `main` on 14 Dec 2026)
 
 One page, "My Details", for everything Sanika types again and again into job application forms, each value with a copy button. The design is in the docs (SRS 6.7, 6.7.1, NFR-15, BR-16–21, 11.3; database-design 3.9–3.13 and V10–V13; api-design section 10; architecture `details` package and `/details/*` routes).
 
@@ -103,8 +118,6 @@ One page, "My Details", for everything Sanika types again and again into job app
 v1.5 decisions (Sanika, 13 Dec 2026): all four sections in v1.5; a new sidebar page with tabs (not inside Settings); certificate files can be PDF, JPG or PNG (max 2 MB, checked by content, stored in `stored_files`); government ID numbers and passwords are refused on the backend (labels such as Aadhaar, PAN, passport, voter ID, driving licence, password; values that look like an Aadhaar number with a valid check digit, or a PAN) and the page explains why. Max 50 items per section. Quick details can be moved up and down. Project and experience dates are months (`yyyy-MM` in the API, stored as the first day of the month). Copying uses the browser's Clipboard API (no library).
 
 Education (Sanika, 14 Dec 2026, added during v1.5): a fifth tab after Experience. Fields: institution and degree (required), field of study, location, grade (free text, e.g. "8.7 CGPA" or "89%"), start date and end date (both required, full dates, not months, because forms ask for the exact day). The start date can't be in the future; the end date can be, and then shows as "Expected …" (expected graduation); the end can't be before the start. Latest end date first. Dates copy as DD/MM/YYYY. Same limit (50) and ID-number refusal as the other sections.
-
-### Earlier releases
 
 #### v1.4.1 Remove Auto-fill (complete, merged into `main` on 13 Dec 2026)
 
@@ -169,13 +182,14 @@ v1.2 decisions: GSAP is the animation library (its free "Standard no-charge" lic
 
 Dashboard and Applications use only data the API already has (no backend change in v1.2). So a few things in the designs are left out or reworded: interview dates ("Next: Tue, 15 Dec"), offer reply-by dates, the Resume column and resume lines on cards (the list endpoint doesn't return the resume), the List/Board switch, and "My details" in the sidebar (v1.5). On the details page the "Next interview" card is left out (no interview dates yet); Delete stays as a quiet text button and the Job description card is kept. For Not selected and Withdrawn, the progress bar fills up to the stage the application left from (read from its history) and says "Ended as … after …". The counts come from `/dashboard/summary`, which Layout loads on every page change (`useLiveSummary`). "Active" means every status that isn't closed, so its hint says "Still in play" rather than the design's "Applied, in progress, interview". Other libraries (shadcn/ui, TanStack Query + Sonner, Vitest + React Testing Library) are still undecided: show a demo and ask before adding any.
 
-Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits v1.6).
+Ideas shown on the canvas but not in v1.2 (need new data or backend work): a pipeline board (cards grouped by status) on the dashboard and a List/Board switch on Applications; an interview date per application (fits interview round tracking, in Later).
 
 Roadmap (order changed again on 13 Dec 2026: Form upgrades, then Auto-fill, then My Details):
 - v1.3 Form upgrades: done (see above).
 - v1.4 Auto-fill: withdrawn (see v1.4.1 above).
 - v1.5 My Details: done (see above). Quick details, certifications (with a PDF, JPG or PNG), projects, experience and education, each with copy buttons; government ID numbers and passwords are refused.
-- v1.6 Contacts and follow-ups (next): log emails to recruiters per application, follow-up dates, in-app reminders (email reminders later).
+- v1.6 Follow-ups: done (see above). Contacts moved to Later.
+- Later (SRS 4.2, no order decided): contacts per application, email reminders, sound and browser notifications for follow-ups, interview round tracking, forgot password by email, refresh tokens with HttpOnly cookies, CSV export, monthly statistics and an upcoming interviews widget, CI/CD pipeline.
 - Later: Auto-fill, rethought (see v1.4.1 above). AI with the Claude API only if the free options aren't good enough (needs approval for the Anthropic Java SDK, an API key, a per-user daily limit and a monthly spending cap; Sanika suggested $2 a month).
 
 ## Notes
