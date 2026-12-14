@@ -171,3 +171,9 @@ export function formatMonth(isoMonth: string): string {
 export function currentMonthIso(): string {
     return todayIso().slice(0, 7)
 }
+
+// "2023-08-01" -> "01/08/2023", the day-first format most Indian application forms ask for.
+export function formatDateDmy(isoDate: string): string {
+    const [year, month, day] = isoDate.split('-')
+    return `${day}/${month}/${year}`
+}

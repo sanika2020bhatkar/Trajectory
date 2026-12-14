@@ -1,6 +1,8 @@
 import type {
     Certification,
     CertificationRequest,
+    Education,
+    EducationRequest,
     Experience,
     ExperienceRequest,
     Project,
@@ -136,4 +138,25 @@ export async function updateExperience(id: number, request: ExperienceRequest): 
 
 export async function deleteExperience(id: number): Promise<void> {
     await api.delete(`/details/experience/${id}`)
+}
+
+// ---- Education (10.5) ----
+
+export async function listEducation(): Promise<Education[]> {
+    const response = await api.get<Education[]>('/details/education')
+    return response.data
+}
+
+export async function createEducation(request: EducationRequest): Promise<Education> {
+    const response = await api.post<Education>('/details/education', request)
+    return response.data
+}
+
+export async function updateEducation(id: number, request: EducationRequest): Promise<Education> {
+    const response = await api.put<Education>(`/details/education/${id}`, request)
+    return response.data
+}
+
+export async function deleteEducation(id: number): Promise<void> {
+    await api.delete(`/details/education/${id}`)
 }

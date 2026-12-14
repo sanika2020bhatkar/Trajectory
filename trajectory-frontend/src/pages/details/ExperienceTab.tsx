@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toErrorResponse } from '../../api/client'
 import { createExperience, deleteExperience, listExperience, updateExperience } from '../../api/details'
@@ -8,6 +8,7 @@ import Select from '../../components/Select'
 import type { EmploymentType, Experience, ExperienceRequest } from '../../types/api'
 import { EMPLOYMENT_TYPE_LABELS, formatMonth } from '../../utils/labels'
 import { applyFieldErrors, blankToNull, checkMonth } from './formHelpers'
+import LocationSuggestions from './LocationSuggestions'
 import MonthField from './MonthField'
 import SectionTab from './SectionTab'
 import type { EntryCardProps, EntryFormProps } from './SectionTab'
@@ -89,6 +90,7 @@ const FIELDS = ['jobTitle', 'companyName', 'location', 'employmentType', 'startM
 
 function ExperienceForm({ title, submitLabel, initial, onSubmit, onCancel }: EntryFormProps<Experience, ExperienceRequest>) {
     const [formError, setFormError] = useState<string | null>(null)
+    const locationListId = useId()
     const {
         register,
         control,
@@ -170,11 +172,14 @@ function ExperienceForm({ title, submitLabel, initial, onSubmit, onCancel }: Ent
                 </Field>
                 <Field label="Location (optional)" error={errors.location?.message}>
                     <input
+                        list={locationListId}
+                        autoComplete="off"
                         placeholder="e.g. Pune"
                         className={inputClass}
                         aria-invalid={errors.location ? true : undefined}
                         {...register('location', { maxLength: { value: 150, message: 'Location must be at most 150 characters.' } })}
                     />
+                    <LocationSuggestions id={locationListId} />
                 </Field>
             </div>
 

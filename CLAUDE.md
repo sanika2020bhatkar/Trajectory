@@ -96,8 +96,8 @@ One page, "My Details", for everything Sanika types again and again into job app
 | M6 | Frontend: Certifications tab (file upload, PDF or image preview with `FilePreview`, Expired / Expires soon, Copy all) | Done |
 | M7 | Frontend: Projects and Experience tabs, "Copy all", shared `SectionTab` (list, add, edit, delete) and `MonthField` (month + year dropdowns) | Done |
 | M8 | Education: design in the four docs (FR-DET-10, database-design 3.13, api-design 10.5, endpoints 43–46), backend (V13 `educations`, `expected` flag), 8 new unit tests (174 pass) | Done |
-| M9 | Frontend: Education tab (and location suggestions for Experience and Education, as SRS 6.7.1 says) | Next |
-| M10 | Full Docker test, merge `v1.5` into `main`, live check (V10–V13 run on TiDB) | |
+| M9 | Frontend: Education tab (dates copy as DD/MM/YYYY, "Expected" end date), location suggestions for Experience and Education (`LocationSuggestions`), the open tab scrolls into view on phones | Done |
+| M10 | Full Docker test, merge `v1.5` into `main`, live check (V10–V13 run on TiDB) | Next |
 
 v1.5 decisions (Sanika, 13 Dec 2026): all four sections in v1.5; a new sidebar page with tabs (not inside Settings); certificate files can be PDF, JPG or PNG (max 2 MB, checked by content, stored in `stored_files`); government ID numbers and passwords are refused on the backend (labels such as Aadhaar, PAN, passport, voter ID, driving licence, password; values that look like an Aadhaar number with a valid check digit, or a PAN) and the page explains why. Max 50 items per section. Quick details can be moved up and down. Project and experience dates are months (`yyyy-MM` in the API, stored as the first day of the month). Copying uses the browser's Clipboard API (no library).
 

@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Navigate, NavLink, useParams } from 'react-router'
 import gsap from 'gsap'
 import { prefersReducedMotion } from '../../motion/usePageEnter'
 import CertificationsTab from './CertificationsTab'
+import EducationTab from './EducationTab'
 import ExperienceTab from './ExperienceTab'
 import ProjectsTab from './ProjectsTab'
 import QuickDetailsTab from './QuickDetailsTab'
@@ -34,6 +35,12 @@ const TABS = [
         icon: 'M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
         Panel: ExperienceTab,
     },
+    {
+        id: 'education',
+        label: 'Education',
+        icon: 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v5',
+        Panel: EducationTab,
+    },
 ]
 
 // My Details: the user's own toolkit for filling job application forms (SRS 6.7).
@@ -42,7 +49,17 @@ function MyDetails() {
     const { tab } = useParams()
     const current = TABS.find((item) => item.id === tab)
     const panelRef = useRef<HTMLDivElement>(null)
+    const tabListRef = useRef<HTMLUListElement>(null)
     const shownTab = useRef(tab)
+
+    // On a phone the five tabs are a row that scrolls sideways. Bring the open tab into view,
+    // so it's never hidden past the edge (e.g. after opening /details/education directly).
+    useEffect(() => {
+        const list = tabListRef.current
+        const link = list?.querySelector<HTMLElement>('[aria-current="page"]')
+        if (!list || !link || list.scrollWidth <= list.clientWidth) return
+        list.scrollLeft = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2
+    }, [tab])
 
     // When switching tabs, the new panel fades up (the page's own entrance covers the first show).
     useLayoutEffect(() => {
@@ -74,7 +91,7 @@ function MyDetails() {
 
             <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-7">
                 <nav aria-label="My Details sections" className="md:w-[13.75rem] md:shrink-0">
-                    <ul className="flex gap-1 overflow-x-auto md:flex-col">
+                    <ul ref={tabListRef} className="relative flex gap-1 overflow-x-auto md:flex-col">
                         {TABS.map((item) => (
                             <li key={item.id} className="shrink-0">
                                 <NavLink

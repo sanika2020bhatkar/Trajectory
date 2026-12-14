@@ -16,6 +16,7 @@ const TITLES: { path: string; title: string }[] = [
     { path: '/details/certifications', title: 'Certifications · My Details · Trajectory' },
     { path: '/details/projects', title: 'Projects · My Details · Trajectory' },
     { path: '/details/experience', title: 'Experience · My Details · Trajectory' },
+    { path: '/details/education', title: 'Education · My Details · Trajectory' },
     { path: '/settings/profile', title: 'Profile · Settings · Trajectory' },
     { path: '/settings/security', title: 'Security · Settings · Trajectory' },
     { path: '/settings/appearance', title: 'Appearance · Settings · Trajectory' },

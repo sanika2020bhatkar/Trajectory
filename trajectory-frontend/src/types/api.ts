@@ -263,3 +263,19 @@ export type Experience = {
 }
 
 export type ExperienceRequest = Omit<Experience, 'id' | 'current' | 'createdAt' | 'updatedAt'>
+
+export type Education = {
+    id: number
+    institution: string
+    degree: string
+    fieldOfStudy: string | null
+    location: string | null
+    grade: string | null
+    startDate: string // "2023-08-01"
+    endDate: string
+    expected: boolean // the end date is after today: the course is still running
+    createdAt: string
+    updatedAt: string
+}
+
+export type EducationRequest = Omit<Education, 'id' | 'expected' | 'createdAt' | 'updatedAt'>
