@@ -78,6 +78,13 @@ public class JobApplicationController {
         return applicationService.changeStatus(userId(jwt), id, request);
     }
 
+    @PatchMapping("/{id}/follow-up")
+    public ApplicationDetail setFollowUp(@AuthenticationPrincipal Jwt jwt,
+                                         @PathVariable Long id,
+                                         @RequestBody FollowUpRequest request) {
+        return applicationService.setFollowUp(userId(jwt), id, request);
+    }
+
     @GetMapping("/{id}/history")
     public List<HistoryEntry> getHistory(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return applicationService.getHistory(userId(jwt), id);

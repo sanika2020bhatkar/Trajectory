@@ -226,6 +226,61 @@ class JobApplicationServiceTest {
         verify(applicationRepository, never()).delete(any(JobApplication.class));
     }
 
+    // ---------- follow-up date (FR-APP-14) and "No response" (BR-23) ----------
+
+    @Test
+    @DisplayName("create: keeps the follow-up date")
+    void createKeepsFollowUpDate() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(sanika));
+        CreateApplicationRequest withFollowUp = new CreateApplicationRequest("Acme Corp", "Java Developer",
+                null, null, null, null, null, null, null, LocalDate.of(2026, 11, 3), APPLIED, null,
+                RESUME_VERSION_ID, LocalDate.of(2026, 11, 17));
+
+        ApplicationDetail result = service.create(USER_ID, withFollowUp, false);
+
+        assertThat(result.followUpDate()).isEqualTo(LocalDate.of(2026, 11, 17));
+    }
+
+    @Test
+    @DisplayName("setFollowUp: sets a date, then clears it, without a history entry")
+    void setFollowUpSetsAndClears() {
+        JobApplication application = applicationWithStatus(APPLIED, LocalDate.of(2026, 11, 3));
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, USER_ID)).thenReturn(Optional.of(application));
+
+        ApplicationDetail set = service.setFollowUp(USER_ID, APPLICATION_ID,
+                new FollowUpRequest(LocalDate.of(2026, 11, 17)));
+        assertThat(set.followUpDate()).isEqualTo(LocalDate.of(2026, 11, 17));
+
+        ApplicationDetail cleared = service.setFollowUp(USER_ID, APPLICATION_ID, new FollowUpRequest(null));
+        assertThat(cleared.followUpDate()).isNull();
+        assertThat(application.getFollowUpDate()).isNull();
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    @DisplayName("setFollowUp: another user's application is reported as not found")
+    void setFollowUpOtherUsersApplicationThrowsNotFound() {
+        Long rahulsId = 2L;
+        when(applicationRepository.findByIdAndUserId(APPLICATION_ID, rahulsId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.setFollowUp(rahulsId, APPLICATION_ID,
+                new FollowUpRequest(LocalDate.of(2026, 11, 17))))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("get (BR-23): Applied 21 days ago is flagged 'No response'; 20 days ago is not")
+    void getFlagsNoResponseAfter21Days() {
+        // Today in these tests is 10 Nov 2026.
+        JobApplication old = applicationWithStatus(APPLIED, LocalDate.of(2026, 10, 20));
+        JobApplication recent = applicationWithStatus(APPLIED, LocalDate.of(2026, 10, 21));
+        when(applicationRepository.findByIdAndUserId(1L, USER_ID)).thenReturn(Optional.of(old));
+        when(applicationRepository.findByIdAndUserId(2L, USER_ID)).thenReturn(Optional.of(recent));
+
+        assertThat(service.get(USER_ID, 1L).noResponse()).isTrue();
+        assertThat(service.get(USER_ID, 2L).noResponse()).isFalse();
+    }
+
     // ---------- changeStatus ----------
 
     @Test
@@ -483,22 +538,22 @@ class JobApplicationServiceTest {
     private static CreateApplicationRequest request(String companyName, String jobTitle, ApplicationStatus status,
                                                     LocalDate applicationDate, Long resumeVersionId) {
         return new CreateApplicationRequest(companyName, jobTitle, null, null, null,
-                null, null, null, null, applicationDate, status, null, resumeVersionId);
+                null, null, null, null, applicationDate, status, null, resumeVersionId, null);
     }
 
     private static CreateApplicationRequest requestWithSource(JobSource source, String otherText) {
         return new CreateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
-                null, source, otherText, null, LocalDate.of(2026, 10, 28), APPLIED, null, RESUME_VERSION_ID);
+                null, source, otherText, null, LocalDate.of(2026, 10, 28), APPLIED, null, RESUME_VERSION_ID, null);
     }
 
     private static UpdateApplicationRequest updateWithSource(JobSource source, String otherText) {
         return new UpdateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
-                null, source, otherText, null, LocalDate.of(2026, 10, 28), null, RESUME_VERSION_ID);
+                null, source, otherText, null, LocalDate.of(2026, 10, 28), null, RESUME_VERSION_ID, null);
     }
 
     private static UpdateApplicationRequest updateRequest(LocalDate applicationDate, Long resumeVersionId) {
         return new UpdateApplicationRequest("Acme Corp", "Java Developer", null, null, null,
-                null, null, null, null, applicationDate, null, resumeVersionId);
+                null, null, null, null, applicationDate, null, resumeVersionId, null);
     }
 
     private ResumeVersion resumeVersion(String resumeName, int number, Long versionId) {

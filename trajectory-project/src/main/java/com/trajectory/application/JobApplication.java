@@ -62,6 +62,9 @@ public class JobApplication {
 
     private LocalDate applicationDate;
 
+    /** When the user wants to check back (FR-APP-14). Null means no follow-up. */
+    private LocalDate followUpDate;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private ApplicationStatus status;
@@ -178,6 +181,14 @@ public class JobApplication {
 
     public void setApplicationDate(LocalDate applicationDate) {
         this.applicationDate = applicationDate;
+    }
+
+    public LocalDate getFollowUpDate() {
+        return followUpDate;
+    }
+
+    public void setFollowUpDate(LocalDate followUpDate) {
+        this.followUpDate = followUpDate;
     }
 
     public ApplicationStatus getStatus() {

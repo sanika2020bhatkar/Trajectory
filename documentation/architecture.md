@@ -96,9 +96,9 @@ com.trajectory
 ├── auth/            AuthController, AuthService, JwtService (issues tokens), DTOs
 ├── user/            UserController, UserService, UserRepository, User entity, DTOs
 ├── application/     JobApplicationController, JobApplicationService, JobApplicationRepository,
-│                    JobApplication entity, StatusTransitionPolicy, DTOs, enums
+│                    JobApplication entity, StatusTransitionPolicy, NoResponseRule (v1.6: BR-23), DTOs, enums
 ├── history/         StatusHistoryService, StatusHistoryRepository, StatusHistory entity, DTOs
-├── dashboard/       DashboardController, DashboardService, DTOs
+├── dashboard/       DashboardController, DashboardService (v1.6: also the follow-ups due), DTOs
 ├── file/            StoredFile and StoredFileData entities, FileStorageService (type check from content:
 │                    PDF, and JPG/PNG for certificates since v1.5; size limit)   (v1.1)
 ├── resume/          ResumeController, ResumeService, Resume and ResumeVersion entities, repositories, DTOs (v1.1)
@@ -116,7 +116,7 @@ com.trajectory
 
 `SensitiveDataGuard` is one class used by every My Details service, so the BR-20 check is the same everywhere and is unit tested on its own (NFR-12, NFR-15). It also checks the Aadhaar check digit (the Verhoeff algorithm), so most ordinary 12-digit numbers aren't refused.
 
-`ClockConfig` provides a `Clock` bean set to `app.timezone` (Asia/Kolkata). Every "today" check uses it (BR-03, BR-04), and tests can replace it with a fixed date.
+`ClockConfig` provides a `Clock` bean set to `app.timezone` (Asia/Kolkata). Every "today" check uses it (BR-03, BR-04, and since v1.6 the follow-ups due and "No response", BR-22–23), and tests can replace it with a fixed date.
 
 `JwtConfig` provides the `JwtEncoder` (used by `JwtService` to sign tokens at login) and the `JwtDecoder` (used by Spring Security to check them on every request). Both use the HS256 key from `JWT_SECRET`. There is no hand-written JWT filter: Spring Security's built-in resource server support does the checking.
 
@@ -224,7 +224,9 @@ src/
 │                           ChangeStatusDialog, HistoryTimeline, PageTitle,
 │                           ResumePicker, UploadResumeDialog, PdfPreview, SettingsCard (cards for the Settings tabs),
 │                           AccountMenu (avatar menu; v1.2: in the sidebar footer, opens upward with Settings, theme, Log out),
-│                           CopyButton (v1.5: copies a value and confirms with "Copied"), FilePreview (v1.5: PDF or image)
+│                           CopyButton (v1.5: copies a value and confirms with "Copied"), FilePreview (v1.5: PDF or image),
+│                           FollowUpsDue (v1.6: the dashboard's reminders with Done and Remind in a week),
+│                           NoResponseBadge (v1.6)
 ├── types/                  TypeScript types matching the API data shapes
 └── utils/                  Enum labels, date formatting, statusStyle (v1.2: each status's colours),
                             locations (v1.3: the built-in city list for location suggestions)
@@ -371,6 +373,7 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 10 | PDFs previewed by loading them with the user's token into a temporary browser URL | The file endpoint needs the JWT, so a plain link can't be used. Phones that can't show PDFs inline get "Open" and "Download" buttons instead. |
 | 11 | Copy buttons use the browser's Clipboard API (`navigator.clipboard.writeText`) | Built into every modern browser, so no library is needed. It works on `localhost` and HTTPS, which covers local, Docker and the deployed site. |
 | 12 | My Details is one page with tabs that have their own addresses, like Settings | One place for everything typed into forms, and Back and bookmarks still work. |
+| 13 | Reminders are shown in the app, not sent by email | Email needs a sending service and secret keys, and free hosting may block it. In-app reminders need neither (email reminders are in Later). |
 
 ---
 
@@ -391,3 +394,4 @@ All environment-specific values come from environment variables (NFR-03). Nothin
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.3 Form upgrades: `utils/locations` |
 | 1.5 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `details` package, `SensitiveDataGuard`, certificate images in `file`, `/details/*` routes, `CopyButton`, `FilePreview`, decisions 11–12 |
 | 1.5.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education (`details` package, `/details/education`), `SectionTab` and `MonthField` |
+| 1.6 | 14 Dec 2026 | Sanika Bhatkar | v1.6 Follow-ups: `NoResponseRule`, follow-ups due in `DashboardService`, `FollowUpsDue` and `NoResponseBadge`, decision 13 |

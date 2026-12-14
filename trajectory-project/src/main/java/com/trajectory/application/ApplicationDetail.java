@@ -16,6 +16,8 @@ public record ApplicationDetail(
         String jobSourceOther,
         EmploymentType employmentType,
         LocalDate applicationDate,
+        LocalDate followUpDate,
+        boolean noResponse,
         ApplicationStatus status,
         List<ApplicationStatus> allowedNextStatuses,
         String notes,
@@ -24,7 +26,9 @@ public record ApplicationDetail(
         Instant updatedAt
 ) {
 
-    public static ApplicationDetail from(JobApplication application, List<ApplicationStatus> allowedNextStatuses) {
+    /** {@code today} is in the app's time zone; it decides the "No response" flag (BR-23). */
+    public static ApplicationDetail from(JobApplication application, List<ApplicationStatus> allowedNextStatuses,
+                                         LocalDate today) {
         return new ApplicationDetail(
                 application.getId(),
                 application.getCompanyName(),
@@ -37,6 +41,8 @@ public record ApplicationDetail(
                 application.getJobSourceOther(),
                 application.getEmploymentType(),
                 application.getApplicationDate(),
+                application.getFollowUpDate(),
+                NoResponseRule.applies(application.getStatus(), application.getApplicationDate(), today),
                 application.getStatus(),
                 allowedNextStatuses,
                 application.getNotes(),

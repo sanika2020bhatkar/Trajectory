@@ -5,9 +5,12 @@ import com.trajectory.application.ApplicationSummary;
 import com.trajectory.application.JobApplicationRepository;
 import com.trajectory.application.StatusCount;
 import com.trajectory.application.StatusTransitionPolicy;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -21,13 +24,19 @@ import static com.trajectory.application.ApplicationStatus.WITHDRAWN;
 @Service
 public class DashboardService {
 
+    /** How many follow-ups the dashboard lists; the count shows how many there are in all. */
+    static final int MAX_FOLLOW_UPS_SHOWN = 10;
+
     private final JobApplicationRepository applicationRepository;
     private final StatusTransitionPolicy transitionPolicy;
+    private final Clock clock;
 
     public DashboardService(JobApplicationRepository applicationRepository,
-                            StatusTransitionPolicy transitionPolicy) {
+                            StatusTransitionPolicy transitionPolicy,
+                            Clock clock) {
         this.applicationRepository = applicationRepository;
         this.transitionPolicy = transitionPolicy;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -50,14 +59,27 @@ public class DashboardService {
                 .map(entry -> new StatusCount(entry.getKey(), entry.getValue()))
                 .toList();
 
+        LocalDate today = LocalDate.now(clock);
         List<ApplicationSummary> recent = applicationRepository.findTop5ByUserIdOrderByUpdatedAtDescIdDesc(userId)
                 .stream()
-                .map(ApplicationSummary::from)
+                .map(application -> ApplicationSummary.from(application, today))
                 .toList();
 
+        // BR-22: only active applications remind the user; closed ones keep their date quietly.
+        List<ApplicationStatus> activeStatuses = transitionPolicy.activeStatuses();
+        List<ApplicationSummary> followUpsDue = applicationRepository
+                .findFollowUpsDue(userId, today, activeStatuses, PageRequest.of(0, MAX_FOLLOW_UPS_SHOWN))
+                .stream()
+                .map(application -> ApplicationSummary.from(application, today))
+                .toList();
+        long followUpsDueCount = followUpsDue.size() < MAX_FOLLOW_UPS_SHOWN
+                ? followUpsDue.size()
+                : applicationRepository.countFollowUpsDue(userId, today, activeStatuses);
+
         return new DashboardSummary(
-                new DashboardSummary.Counts(total, active, interviews, offers, closed),
+                new DashboardSummary.Counts(total, active, interviews, offers, closed, followUpsDueCount),
                 distribution,
-                recent);
+                recent,
+                followUpsDue);
     }
 }

@@ -86,6 +86,7 @@ public class JobApplicationService {
         setSource(application, request.jobSource(), request.jobSourceOther());
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
+        application.setFollowUpDate(request.followUpDate());
         application.setNotes(trimToNull(request.notes()));
         application.setResumeVersion(resumeVersion);
 
@@ -110,8 +111,9 @@ public class JobApplicationService {
             spec = spec.and(ApplicationSpecifications.hasStatusIn(statuses));
         }
 
+        LocalDate today = LocalDate.now(clock);
         Page<ApplicationSummary> result = applicationRepository.findAll(spec, pageable)
-                .map(ApplicationSummary::from);
+                .map(application -> ApplicationSummary.from(application, today));
         return PageResponse.from(result);
     }
 
@@ -181,9 +183,19 @@ public class JobApplicationService {
         setSource(application, request.jobSource(), request.jobSourceOther());
         application.setEmploymentType(request.employmentType());
         application.setApplicationDate(request.applicationDate());
+        application.setFollowUpDate(request.followUpDate());
         application.setNotes(trimToNull(request.notes()));
         application.setResumeVersion(resumeVersion);
 
+        applicationRepository.saveAndFlush(application);
+        return toDetail(application);
+    }
+
+    /** FR-APP-14: set, move or clear the follow-up date without opening the whole form. No history entry. */
+    @Transactional
+    public ApplicationDetail setFollowUp(Long userId, Long applicationId, FollowUpRequest request) {
+        JobApplication application = findOwned(userId, applicationId);
+        application.setFollowUpDate(request.followUpDate());
         applicationRepository.saveAndFlush(application);
         return toDetail(application);
     }
@@ -286,7 +298,8 @@ public class JobApplicationService {
     }
 
     private ApplicationDetail toDetail(JobApplication application) {
-        return ApplicationDetail.from(application, transitionPolicy.allowedNextStatuses(application.getStatus()));
+        return ApplicationDetail.from(application, transitionPolicy.allowedNextStatuses(application.getStatus()),
+                LocalDate.now(clock));
     }
 
     private static String trimToNull(String value) {

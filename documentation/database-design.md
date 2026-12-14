@@ -216,6 +216,7 @@ GitHub renders this Mermaid block as a diagram automatically.
 | `job_source_other` | VARCHAR(100) | Yes | | | Where the job was found, typed by the user. Only kept when `job_source` is `OTHER` (BR-15). Added in V7. |
 | `employment_type` | VARCHAR(20) | Yes | | | `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` |
 | `application_date` | DATE | Yes | | | Required unless status is `SAVED` (BR-03) |
+| `follow_up_date` | DATE | Yes | | | The day to check back (FR-APP-14). Due when today or earlier and the status is active (BR-22). Added in V14. |
 | `status` | VARCHAR(20) | No | `'APPLIED'` | | See 3.4 |
 | `notes` | TEXT | Yes | | | Up to 5,000 characters |
 | `resume_version_id` | BIGINT | Yes | | FK → `resume_versions.id`, ON DELETE SET NULL | Exact resume version sent (BR-12). Required by the service when status is not `SAVED`. Added in V6. |
@@ -382,6 +383,7 @@ Index: `idx_edu_user (user_id)`.
 | `job_applications` | `idx_app_user_status` | `user_id`, `status` | Status filter, dashboard counts |
 | `job_applications` | `idx_app_user_updated` | `user_id`, `updated_at` | Recently updated list, default sort |
 | `job_applications` | `idx_app_user_date` | `user_id`, `application_date` | Sort by application date |
+| `job_applications` | `idx_app_user_follow_up` | `user_id`, `follow_up_date` | Follow-ups due on the dashboard (v1.6) |
 | `application_status_history` | `idx_hist_app_changed` | `application_id`, `changed_at` | Timeline on the details page |
 | `quick_details` | `idx_quick_user_position` | `user_id`, `position` | Quick details in the user's order |
 | `certifications`, `projects`, `experiences`, `educations` | `idx_cert_user`, `idx_project_user`, `idx_exp_user`, `idx_edu_user` | `user_id` | Each My Details tab (at most 50 rows, sorted in memory) |
@@ -412,6 +414,8 @@ Search by company or job title uses `LIKE '%term%'`, which can't use an index. T
 | 16 | Quick details keep an explicit `position` | The user sets the order (BR-19). Moving one up or down swaps two positions. |
 | 17 | ON DELETE SET NULL for `certifications.file_id` | The service deletes the file itself; if a file row ever goes first, the certification stays. |
 | 18 | Education dates are full dates, not months | Application forms often ask for the exact start and end day of a course, and users forget them. |
+| 19 | The follow-up date is a column on `job_applications`, not a reminders table | One follow-up per application is enough for v1.6; a column needs no joins and no extra ownership checks. |
+| 20 | "No response" is calculated, not stored | It depends on today's date. Storing it would need a scheduled job to keep it correct (BR-23). |
 
 ---
 
@@ -434,6 +438,7 @@ Location: `trajectory-project/src/main/resources/db/migration/`
 | `V11__create_certifications_table.sql` | `certifications` (v1.5) |
 | `V12__create_projects_and_experiences_tables.sql` | `projects` and `experiences` (v1.5) |
 | `V13__create_educations_table.sql` | `educations` (v1.5) |
+| `V14__add_follow_up_date_to_job_applications.sql` | `job_applications.follow_up_date` and `idx_app_user_follow_up` (v1.6) |
 
 Rule: once a migration has run, never edit it. Make every change in a new file.
 
@@ -447,6 +452,7 @@ Each item below will be a new migration.
 |---|---|
 | New table `interviews` | `id`, `application_id` (FK), `round_name`, `interview_type`, `scheduled_at`, `meeting_link`, `outcome`, `notes`, `created_at`, `updated_at` |
 | New table `password_reset_tokens` | For forgot password (FR-AUTH-09) |
+| New table `contacts` | Recruiters and emails per application (FR-CON-01) |
 
 ---
 
@@ -461,3 +467,4 @@ Each item below will be a new migration.
 | 1.2.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4 and v1.4.1: V8 created `autofill_usage`, V9 dropped it when Auto-fill was withdrawn |
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: `quick_details`, `certifications`, `projects`, `experiences` (3.9–3.12), migrations V10–V12, decisions 14–17 |
 | 1.3.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: `educations` (3.13), migration V13, decision 18 |
+| 1.4 | 14 Dec 2026 | Sanika Bhatkar | v1.6 Follow-ups: `job_applications.follow_up_date` and its index (V14), decisions 19–20 |

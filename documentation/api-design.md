@@ -66,6 +66,7 @@ This document defines every REST endpoint in Trajectory v1: its URL, method, req
 | 44 | POST | `/api/details/education` | Yes | Add an education entry | FR-DET-10 |
 | 45 | PUT | `/api/details/education/{id}` | Yes | Edit an education entry | FR-DET-10 |
 | 46 | DELETE | `/api/details/education/{id}` | Yes | Delete an education entry | FR-DET-10 |
+| 47 | PATCH | `/api/applications/{id}/follow-up` | Yes | Set, move or clear the follow-up date (v1.6) | FR-APP-14, FR-DSH-07 |
 
 Logout (FR-AUTH-06) has no endpoint. The frontend deletes the stored token.
 
@@ -229,9 +230,13 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
   "jobSource": "LINKEDIN",
   "status": "INTERVIEW",
   "applicationDate": "2026-10-28",
+  "followUpDate": "2026-11-11",
+  "noResponse": false,
   "updatedAt": "2026-11-04T10:15:00Z"
 }
 ```
+
+`followUpDate` is the day to check back, or `null` (v1.6, FR-APP-14). `noResponse` is `true` when the status is `APPLIED` and the application date is 21 or more days before today (BR-23). It is calculated on every read and never stored.
 
 ### 3.3 `ApplicationDetail`
 
@@ -248,6 +253,8 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
   "jobSourceOther": null,
   "employmentType": "FULL_TIME",
   "applicationDate": "2026-10-28",
+  "followUpDate": "2026-11-11",
+  "noResponse": false,
   "status": "INTERVIEW",
   "allowedNextStatuses": ["OFFER_RECEIVED", "NOT_SELECTED", "WITHDRAWN"],
   "notes": "Referred by a college senior.",
@@ -264,6 +271,8 @@ Data shapes are DTOs. Entities are never returned directly (NFR-11).
 ```
 
 `resume` is the linked resume version, or `null` (none chosen yet, or it was deleted - BR-14).
+
+`followUpDate` and `noResponse` work as in 3.2 (v1.6).
 
 `jobSourceOther` is the text typed for "Other" (for example "Alumni newsletter"), or `null`. It is only ever set when `jobSource` is `OTHER` (BR-15).
 
@@ -499,7 +508,8 @@ Creates an application and its first history entry in one transaction (UC-03, FR
   "applicationDate": "2026-10-28",
   "status": "APPLIED",
   "notes": "Referred by a college senior.",
-  "resumeVersionId": 7
+  "resumeVersionId": 7,
+  "followUpDate": "2026-11-11"
 }
 ```
 
@@ -516,6 +526,7 @@ Creates an application and its first history entry in one transaction (UC-03, FR
 | `status` | Optional, defaults to `APPLIED`. Any status is allowed, so users can log applications that are already in progress or finished. |
 | `notes` | Optional, max 5,000 characters |
 | `resumeVersionId` | Required unless `status` is `SAVED` (BR-12). Must be one of the user's resume versions. |
+| `followUpDate` | Optional, any valid date (v1.6, FR-APP-14). `null` or left out means no follow-up. |
 
 **Duplicate check (BR-06):** if `allowDuplicate` is `false` and the user has another application in a non-terminal status with the same company name and job title (trimmed, case-insensitive), the request returns `409 POSSIBLE_DUPLICATE` and nothing is saved. The frontend shows a warning. If the user clicks "Save anyway", it sends the same request again with `?allowDuplicate=true`.
 
@@ -545,7 +556,7 @@ Edits every field except status (FR-APP-04). Status changes only go through 7.6.
 
 **Request:** same as 7.2 without `status`. If the body contains `status`, it is ignored.
 
-This is a full replacement: optional fields left out of the request are set to `null`. The frontend always sends the whole form.
+This is a full replacement: optional fields left out of the request are set to `null`, including `followUpDate`. The frontend always sends the whole form.
 
 **Rules**
 - `applicationDate` is still required unless the current status is `SAVED` (BR-03), and can't be in the future (BR-04).
@@ -631,6 +642,28 @@ The locations the user has typed on their own applications, for the location sug
 - Trimmed; blank values left out; one entry per place, ignoring letter case (the most recently used spelling wins).
 - Most recently used first, at most 20.
 
+### 7.9 `PATCH /api/applications/{id}/follow-up`
+
+Sets, moves or clears the follow-up date without sending the whole form (v1.6, FR-APP-14). The dashboard's "Done" sends `null`, and "Remind in a week" sends the date 7 days from today. No history entry is added (BR-22).
+
+**Request**
+```json
+{ "followUpDate": "2026-11-18" }
+```
+
+| Field | Rules |
+|---|---|
+| `followUpDate` | Any valid date, or `null` to clear it |
+
+**Response `200 OK`**: updated `ApplicationDetail`
+
+**Errors**
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `MALFORMED_REQUEST` | Body isn't valid JSON, or the date can't be parsed (e.g. `2026-02-30`) |
+| 404 | `NOT_FOUND` | Doesn't exist or isn't the user's |
+
 ---
 
 ## 8. Dashboard
@@ -647,7 +680,8 @@ Returns everything the dashboard needs in one call (FR-DSH-01–05).
     "active": 15,
     "interviews": 3,
     "offers": 1,
-    "closed": 8
+    "closed": 8,
+    "followUpsDue": 2
   },
   "statusDistribution": [
     { "status": "SAVED", "count": 2 },
@@ -659,7 +693,8 @@ Returns everything the dashboard needs in one call (FR-DSH-01–05).
     { "status": "NOT_SELECTED", "count": 6 },
     { "status": "WITHDRAWN", "count": 2 }
   ],
-  "recentApplications": [ ]
+  "recentApplications": [ ],
+  "followUpsDue": [ ]
 }
 ```
 
@@ -672,6 +707,8 @@ Returns everything the dashboard needs in one call (FR-DSH-01–05).
 | `counts.closed` | `NOT_SELECTED` + `WITHDRAWN` |
 | `statusDistribution` | All 8 statuses in pipeline order, including those with a count of 0, so the chart is always complete |
 | `recentApplications` | The 5 most recently updated applications, as `ApplicationSummary` (FR-DSH-04) |
+| `counts.followUpsDue` | How many follow-ups are due in all (BR-22) (v1.6) |
+| `followUpsDue` | Up to 10 due follow-ups as `ApplicationSummary`, oldest `followUpDate` first, then by `id` (FR-DSH-07) (v1.6) |
 
 For a new user, all counts are `0` and `recentApplications` is empty. The frontend shows the "Add your first application" empty state when `counts.total` is `0` (FR-DSH-05).
 
@@ -909,6 +946,8 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 12 | Reordering sends the full list of IDs | One request saves any move, and the backend can check that nothing is missing or foreign. |
 | 13 | The government ID check runs on the backend | Frontend checks can be skipped by calling the API directly (NFR-05, NFR-15). |
 | 14 | Months use `yyyy-MM` | Matches the browser's month picker, and avoids a made-up day. |
+| 15 | A small `PATCH .../follow-up` endpoint | "Done" and "Remind in a week" on the dashboard change one field; a full `PUT` would need the whole form. |
+| 16 | Follow-ups due come with the dashboard summary | The dashboard already loads it, so reminders need no extra request. |
 
 ---
 
@@ -933,3 +972,4 @@ Swagger UI is public so reviewers can browse the API from the deployed demo. Its
 | 1.3 | 13 Dec 2026 | Sanika Bhatkar | v1.3: `GET /api/applications/locations` (7.8), `jobSourceOther`, new `JobSource` values, decision 10 |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: endpoints 23–42 (section 10), months `yyyy-MM`, `MY_DETAILS_LIMIT_REACHED`, certificate file types, decisions 11–14; later sections renumbered 11–13 |
 | 1.4.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education, endpoints 43–46 (10.5) |
+| 1.5 | 14 Dec 2026 | Sanika Bhatkar | v1.6 Follow-ups: `followUpDate` and `noResponse` on applications, endpoint 47 (7.9), `followUpsDue` on the dashboard, decisions 15–16 |

@@ -91,12 +91,15 @@ Trajectory gives them one place for every application, its current status and it
 - A personal toolkit for application forms, on its own page with five tabs: quick details as label + value (name, address, phone, links, skills), certifications (name, provider, credential ID, credential link, issue and expiry dates, a PDF, JPG or PNG file), projects, experience and education (with exact start and end dates), each with copy buttons (section 6.7)
 - Government ID numbers (Aadhaar, PAN, passport, voter ID, driving licence) and passwords are refused (BR-20)
 
-**v1.6: Contacts and follow-ups**
-- Log emails to recruiters per application, follow-up dates and in-app reminders (email reminders later)
+**v1.6: Follow-ups**
+- A follow-up date on each application: the day to check back if there's no reply (FR-APP-14)
+- In-app reminders: a "Follow-ups due" list on the dashboard with "Done" and "Remind in a week" (FR-DSH-07, BR-22)
+- A "No response" flag on applications still at Applied 21 days after applying (FR-STS-07, BR-23)
 
 **Later**
+- Contacts per application: recruiters' names and emails, and a log of emails sent (moved out of v1.6)
+- Email reminders for follow-ups
 - Interview round tracking
-- Scheduled "No Response" flag for stale applications
 - Forgot password via email
 - Refresh tokens with HttpOnly cookies
 - CSV export
@@ -160,6 +163,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-APP-11 | The system shall warn the user when they create a possible duplicate application (see BR-06). | S |
 | FR-APP-12 | The location field shall suggest places while the user types: their own past locations first, then a built-in list of Indian cities and "Remote". Any other place can still be typed (v1.3). | S |
 | FR-APP-13 | The job source field shall offer the options in 6.2.1 in groups. Choosing "Other" shall show a text box for where the job was found (v1.3, BR-15). | S |
+| FR-APP-14 | The system shall let a user set, change or clear a follow-up date on an application, from the form or the details page (v1.6). | S |
 
 #### 6.2.1 Application fields
 
@@ -175,6 +179,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | Job source (other) | Text | No | Up to 100 characters; only kept when job source is Other (BR-15) |
 | Employment type | Enum | No | Full-time, Part-time, Internship, Contract |
 | Application date | Date | Conditional | See BR-03; cannot be in the future |
+| Follow-up date | Date | No | Any date; the day to check back (FR-APP-14, BR-22) (v1.6) |
 | Status | Enum | Yes | Defaults to Applied; see section 9 |
 | Notes | Long text | No | Up to 5,000 characters |
 | Created at / Updated at | Timestamp | System | Set automatically |
@@ -189,7 +194,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-STS-04 | The system shall record a history entry when an application is created. | M |
 | FR-STS-05 | The system shall display an application's activity history in chronological order on its details page. | M |
 | FR-STS-06 | The system shall not allow users to edit or delete history entries. | M |
-| FR-STS-07 | The system shall flag non-terminal applications with no update for 14 days as "No Response" (a flag, not a status). | L |
+| FR-STS-07 | The system shall show a "No response" flag (a flag, not a status) on applications that are still at Applied 21 or more days after their application date (BR-23) (v1.6). | S |
 
 ### 6.4 Dashboard
 
@@ -201,6 +206,7 @@ Priority: **M** = Must (v1.0), **S** = Should (v1.0 if time allows), **L** = Lat
 | FR-DSH-04 | The dashboard shall show the 5 most recently updated applications. | M |
 | FR-DSH-05 | The dashboard shall show an empty state with an "Add your first application" prompt for new users. | M |
 | FR-DSH-06 | The dashboard shall show applications per month for the last 6 months. | L |
+| FR-DSH-07 | The dashboard shall list the follow-ups that are due (BR-22), oldest date first, with "Done" (clears the date) and "Remind in a week" (moves it 7 days from today) (v1.6). | S |
 
 ### 6.5 Appearance
 
@@ -282,6 +288,7 @@ Months are stored as the first day of the month (BR-21).
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-AUTO-01 | Auto-fill the application form from a job link or pasted job description (tried in v1.4 and withdrawn; see 4.2 Later). | L |
+| FR-CON-01 | Contacts per application: recruiter name, email and role, and a log of emails sent. | L |
 | FR-INT-01 | Add, edit and delete interview rounds per application (round name, date/time, type, meeting link, notes, outcome). | L |
 | FR-EXP-01 | Export the user's applications to CSV. | L |
 
@@ -334,6 +341,8 @@ Months are stored as the first day of the month (BR-21).
 | BR-19 | Quick details keep the order the user sets. A new one goes to the end. |
 | BR-20 | My Details refuses government ID numbers and passwords: a quick detail label that names one (Aadhaar, PAN, passport, voter ID, driving licence, password), and any value that looks like an Aadhaar number (12 digits with a valid Aadhaar check digit) or a PAN (5 letters, 4 digits, 1 letter). |
 | BR-21 | Project and experience dates are months. They are stored as the first day of the month, and a month is "in the future" only if it is after the current month. |
+| BR-22 | A follow-up is "due" when its date is today or earlier and the application is active (not Hired, Not Selected or Withdrawn). Closed applications keep their date but never remind. Setting or clearing a follow-up date does not add a history entry. "Today" uses the app's time zone (BR-04). |
+| BR-23 | An application is "No response" when its status is Applied and its application date is 21 or more days before today. It is calculated when read, never stored, and disappears as soon as the status changes. |
 
 ---
 
@@ -488,6 +497,17 @@ v1.0 is complete when all of the following are true:
 8. Every tab works at 360 px.
 9. All of this works locally, in Docker and in the deployed app.
 
+### 11.4 Acceptance criteria (v1.6)
+
+1. A user can set a follow-up date when adding or editing an application, and set, change or clear it from the details page.
+2. The dashboard lists active applications whose follow-up date is today or earlier, oldest first, with how overdue each one is.
+3. "Done" clears the follow-up date and "Remind in a week" moves it to 7 days from today; the item leaves the list.
+4. Closed applications (Hired, Not Selected, Withdrawn) never appear in the follow-up list.
+5. An application still at Applied 21 days after its application date shows a "No response" badge in the list and on its details page; at 20 days it doesn't.
+6. A user cannot see or change another user's follow-ups (404).
+7. Every changed page works at 360 px.
+8. All of this works locally, in Docker and in the deployed app.
+
 ---
 
 ## 12. Technology Stack
@@ -535,3 +555,4 @@ v1.0 is complete when all of the following are true:
 | 1.3.1 | 13 Dec 2026 | Sanika Bhatkar | v1.4.1: Auto-fill withdrawn (4.2, FR-AUTO-01 back to Later) |
 | 1.4 | 13 Dec 2026 | Sanika Bhatkar | v1.5 My Details: section 6.7 (FR-DET-01–09, field rules 6.7.1), NFR-15, BR-16–21, acceptance criteria 11.3; later modules move to 6.8 |
 | 1.4.1 | 14 Dec 2026 | Sanika Bhatkar | v1.5: Education added to My Details (FR-DET-10, field rules, BR-16, acceptance criteria 11.3) |
+| 1.5 | 14 Dec 2026 | Sanika Bhatkar | v1.6 Follow-ups: follow-up date (FR-APP-14), follow-ups due on the dashboard (FR-DSH-07), "No response" flag now 21 days at Applied (FR-STS-07), BR-22–23, acceptance criteria 11.4; contacts moved to Later (FR-CON-01) |

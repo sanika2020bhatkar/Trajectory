@@ -12,10 +12,13 @@ public record ApplicationSummary(
         JobSource jobSource,
         ApplicationStatus status,
         LocalDate applicationDate,
+        LocalDate followUpDate,
+        boolean noResponse,
         Instant updatedAt
 ) {
 
-    public static ApplicationSummary from(JobApplication application) {
+    /** {@code today} is in the app's time zone; it decides the "No response" flag (BR-23). */
+    public static ApplicationSummary from(JobApplication application, LocalDate today) {
         return new ApplicationSummary(
                 application.getId(),
                 application.getCompanyName(),
@@ -25,6 +28,8 @@ public record ApplicationSummary(
                 application.getJobSource(),
                 application.getStatus(),
                 application.getApplicationDate(),
+                application.getFollowUpDate(),
+                NoResponseRule.applies(application.getStatus(), application.getApplicationDate(), today),
                 application.getUpdatedAt()
         );
     }

@@ -6,9 +6,9 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-
 import java.util.Optional;
 
 public interface JobApplicationRepository extends JpaRepository<JobApplication, Long>,
@@ -45,4 +45,27 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
             ORDER BY a.updatedAt DESC, a.id DESC
             """)
     List<String> findRecentLocations(@Param("userId") Long userId, Pageable pageable);
+
+    /** Active applications whose follow-up date is today or earlier, oldest date first (FR-DSH-07, BR-22). */
+    @Query("""
+            SELECT a FROM JobApplication a
+            WHERE a.user.id = :userId
+              AND a.followUpDate <= :today
+              AND a.status IN :statuses
+            ORDER BY a.followUpDate ASC, a.id ASC
+            """)
+    List<JobApplication> findFollowUpsDue(@Param("userId") Long userId,
+                                          @Param("today") LocalDate today,
+                                          @Param("statuses") Collection<ApplicationStatus> statuses,
+                                          Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(a) FROM JobApplication a
+            WHERE a.user.id = :userId
+              AND a.followUpDate <= :today
+              AND a.status IN :statuses
+            """)
+    long countFollowUpsDue(@Param("userId") Long userId,
+                           @Param("today") LocalDate today,
+                           @Param("statuses") Collection<ApplicationStatus> statuses);
 }
